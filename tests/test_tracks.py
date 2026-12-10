@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from gpu_song.tracks import (
+from watt_a_beat.tracks import (
     DEFAULT_TRACK,
     TRACK_BY_ID,
     TRACKS,

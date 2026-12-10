@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Project guidance for AI agents working on **gpu-song**.
+Project guidance for AI agents working on **watt-a-beat**.
 
 `CLAUDE.md` is a symlink to this file — keep one source of truth.
 
@@ -8,9 +8,9 @@ Project guidance for AI agents working on **gpu-song**.
 
 Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU usage.
 
-- Package: `gpu_song/`; console script `gpu-song` → `gpu_song.cli:entry` (raises `SystemExit` so exit codes work)
-- Invoke via `uv run gpu-song` or `python -m gpu_song`. **No top-level `main.py`** — it was removed on purpose; do not reintroduce it
-- Target: macOS on Apple Silicon (e.g. M2 Pro). There is no `nvidia-smi`; GPU usage comes from `powermetrics`
+- Package: `watt_a_beat/`; console script `watt-a-beat` → `watt_a_beat.cli:entry` (raises `SystemExit` so exit codes work)
+- Invoke via `uv run watt-a-beat` or `python -m watt_a_beat`. **No top-level `main.py`** — it was removed on purpose; do not reintroduce it
+- Target: currently macOS on Apple Silicon (via `powermetrics`, since there is no `nvidia-smi`). Planned roadmap: pluggable GPU backends for NVIDIA, AMD, Intel, etc.
 - Sound: minor pentatonic (root `A2`, default span 2 octaves), portamento glide (~120 ms), volume soft-linked to usage with a floor
 
 ## File map
@@ -20,6 +20,7 @@ Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU u
 - `tracks.py` — frozen `TrackPreset` registry: `hum`, `warm`, `buzz`, `pulse`, `glass`
 - `drums.py` — `DrumMachine`: synthesized kick/snare/hat, 16-step patterns, BPM ~72–148 from usage, denser hits when busy
 - `cli.py` — argparse flags, `questionary` prompts (track dropdown, drums confirm; both skipped when non-TTY or explicit flag → defaults `hum` + drums on), main loop, status line (usage %, note, Hz, drum BPM)
+- `docs/` — static landing page (`index.html`) and SVG favicon (`favicon.svg`), GitHub Pages ready
 - `tests/` — `test_gpu.py`, `test_audio.py`, `test_drums.py`, `test_tracks.py`, `test_cli.py`
 
 ## Invariants
@@ -34,14 +35,14 @@ Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU u
 
 ## GPU sampling
 
-- `powermetrics` must run as root; without sudo it prints `powermetrics must be invoked as the superuser`. Surface a clear `sudo uv run gpu-song` message on failure
+- `powermetrics` must run as root; without sudo it prints `powermetrics must be invoked as the superuser`. Surface a clear `sudo uv run watt-a-beat` message on failure
 - Parse `GPU HW active residency: X.XX%` first; fall back to `100 - GPU idle residency`
 - Sampler shutdown retains and joins its worker until the in-flight sample finishes or reaches its bounded subprocess timeout; restarting clears the stop event before launching a new worker.
 
 ## Conventions
 
 - Every agent's overall goal is to always reduce complexity and minimize the lines of code written, without sacrificing correctness or required behavior.
-- Prefer editing within `gpu_song/`; keep the package small and focused
+- Prefer editing within `watt_a_beat/`; keep the package small and focused
 - Commands: `make sync` (deps, default goal), `make test` (pytest + coverage gate `--cov-fail-under=75`); dev deps live in `[dependency-groups] dev`
 - Unit tests never touch real `powermetrics` or audio devices — mock `subprocess.run`, `GPUSampler`, and `DroneSynth` at the CLI boundary; drive callback math via `synth._callback(out, frames, None, None)` with a fake buffer
 - Do not edit plan files the user attaches unless asked
@@ -52,9 +53,10 @@ Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU u
 
 - `Makefile`: `sync` (`uv sync --group dev`) and `test` (`uv run pytest`, depends on `sync`)
 - `.github/workflows/ci.yml`: `make sync` + `make test` on pushes to `main` and on PRs, on `macos-latest`
+- `.github/workflows/publish.yml`: builds wheel/sdist via `uv build` and publishes to PyPI via Trusted Publishing (`pypa/gh-action-pypi-publish@release/v1`) on published GitHub releases and `workflow_dispatch`
 
 ## Releases
 
-- Bump `version` in `pyproject.toml` and the tag together: `vX.Y.Z` — minor for features, patch for fixes — tagging the current `main`
-- Create with `gh release create vX.Y.Z --title "gpu-song vX.Y.Z" --notes-file <notes>`; write notes by hand (features, requirements, install & run) rather than `--generate-notes`
-- Latest: `v0.1.0` (2026-08-15) — drone, 5 tracks, procedural drums, `--smooth` transitions, CI
+- Bump `version` in `pyproject.toml`, `__version__` in `watt_a_beat/__init__.py`, and the tag together: `vX.Y.Z` — minor for features, patch for fixes — tagging the current `main`
+- Create with `gh release create vX.Y.Z --title "watt-a-beat vX.Y.Z" --notes-file <notes>`; write notes by hand (features, requirements, install & run) rather than `--generate-notes` (publishing the release triggers `.github/workflows/publish.yml`)
+- Latest: `v0.2.0` (2026-12-09) — renamed to `watt-a-beat`, landing page + favicon (`docs/`), PyPI Trusted Publishing workflow

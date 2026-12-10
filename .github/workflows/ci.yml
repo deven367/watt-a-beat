@@ -8,7 +8,7 @@ on:
 jobs:
   test:
     # macOS: this is an Apple Silicon tool, and `import sounddevice`
-    # (gpu_song/audio.py) needs PortAudio, which ships on the mac runner.
+    # (watt_a_beat/audio.py) needs PortAudio, which ships on the mac runner.
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

@@ -9,8 +9,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import sounddevice as sd
 
-from gpu_song.drums import DrumMachine
-from gpu_song.tracks import DEFAULT_TRACK, resolve_track
+from watt_a_beat.drums import DrumMachine
+from watt_a_beat.tracks import DEFAULT_TRACK, resolve_track
 
 # A minor pentatonic MIDI degrees relative to root: 1, b3, 4, 5, b7
 _PENTATONIC_INTERVALS = (0, 3, 5, 7, 10)

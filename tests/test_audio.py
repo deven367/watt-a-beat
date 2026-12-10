@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from gpu_song.audio import (
+from watt_a_beat.audio import (
     DroneSynth,
     UsageMapper,
     _RENDERERS,
@@ -192,7 +192,7 @@ def test_start_failure_closes_stream_and_can_restart(failure: BaseException) -> 
         failed.close.side_effect = failed_resource.close
         stream = MagicMock()
         stream.close.side_effect = resource.close
-        with patch("gpu_song.audio.sd.OutputStream", side_effect=[failed, stream]):
+        with patch("watt_a_beat.audio.sd.OutputStream", side_effect=[failed, stream]):
             with pytest.raises(type(failure)):
                 synth.start()
             assert failed_resource.closed
@@ -207,7 +207,7 @@ def test_stop_failure_still_closes_stream() -> None:
         stream = MagicMock()
         stream.stop.side_effect = RuntimeError("stop failed")
         stream.close.side_effect = resource.close
-        with patch("gpu_song.audio.sd.OutputStream", return_value=stream):
+        with patch("watt_a_beat.audio.sd.OutputStream", return_value=stream):
             synth.start()
             with pytest.raises(RuntimeError):
                 synth.stop()

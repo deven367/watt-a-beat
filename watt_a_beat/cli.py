@@ -1,4 +1,4 @@
-"""CLI for gpu-song."""
+"""CLI for watt-a-beat."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ import time
 import questionary
 from questionary import Style
 
-from gpu_song import __version__
-from gpu_song.audio import DroneSynth, UsageMapper, parse_note
-from gpu_song.gpu import GPUSampleError, GPUSampler
-from gpu_song.tracks import (
+from watt_a_beat import __version__
+from watt_a_beat.audio import DroneSynth, UsageMapper, parse_note
+from watt_a_beat.gpu import GPUSampleError, GPUSampler
+from watt_a_beat.tracks import (
     DEFAULT_TRACK,
     TRACK_BY_ID,
     TRACKS,
@@ -36,7 +36,7 @@ _DROPDOWN_STYLE = Style(
 def build_parser() -> argparse.ArgumentParser:
     track_ids = ", ".join(t.id for t in TRACKS)
     parser = argparse.ArgumentParser(
-        prog="gpu-song",
+        prog="watt-a-beat",
         description=(
             "Hum a continuous musical drone whose pitch follows "
             "Apple Silicon GPU usage."
@@ -122,7 +122,7 @@ def choose_track(explicit: str | None) -> str:
 
     if not sys.stdin.isatty():
         print(
-            f"gpu-song: no TTY for track dropdown; using default track "
+            f"watt-a-beat: no TTY for track dropdown; using default track "
             f"{DEFAULT_TRACK!r}",
             file=sys.stderr,
         )
@@ -213,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Track: {preset.label} ({preset.id})")
     print(f"Drums: {'on' if drums_on else 'off'}")
-    print("gpu-song: sampling Apple Silicon GPU via powermetrics…")
+    print("watt-a-beat: sampling Apple Silicon GPU via powermetrics…")
     running = False
     try:
         try:

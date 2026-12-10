@@ -7,9 +7,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gpu_song.audio import DroneSynth
-from gpu_song.cli import build_parser, choose_drums, choose_track, main
-from gpu_song.gpu import GPUSampleError, GPUSampler
+from watt_a_beat.audio import DroneSynth
+from watt_a_beat.cli import build_parser, choose_drums, choose_track, main
+from watt_a_beat.gpu import GPUSampleError, GPUSampler
 
 
 def test_parser_track_and_drums_flags() -> None:
@@ -64,9 +64,9 @@ def test_main_runs_until_interrupt() -> None:
     fake_synth.current_usage = 12.5
 
     with (
-        patch("gpu_song.cli.GPUSampler", return_value=fake_sampler),
-        patch("gpu_song.cli.DroneSynth", return_value=fake_synth),
-        patch("gpu_song.cli.time.sleep", side_effect=KeyboardInterrupt),
+        patch("watt_a_beat.cli.GPUSampler", return_value=fake_sampler),
+        patch("watt_a_beat.cli.DroneSynth", return_value=fake_synth),
+        patch("watt_a_beat.cli.time.sleep", side_effect=KeyboardInterrupt),
     ):
         code = main(
             ["--track", "warm", "--drums", "--glide", "0", "--smooth", "0"]
@@ -85,7 +85,7 @@ def test_main_runs_until_interrupt() -> None:
     + [("glide", "-1"), ("octaves", "1e308")],
 )
 def test_main_rejects_invalid_numeric_values(option: str, value: str) -> None:
-    with patch("gpu_song.cli.GPUSampler", side_effect=AssertionError("runtime started")):
+    with patch("watt_a_beat.cli.GPUSampler", side_effect=AssertionError("runtime started")):
         assert main([f"--{option}={value}", "--track", "hum", "--no-drums"]) == 2
 
 
@@ -107,10 +107,10 @@ def test_startup_failure_cleans_up(
         stream = MagicMock()
         stream.close.side_effect = resource.close
         with (
-            patch("gpu_song.gpu.sample_once", return_value=12.5) as sample,
-            patch("gpu_song.audio.sd.OutputStream", return_value=stream),
-            patch("gpu_song.cli.GPUSampler", return_value=sampler),
-            patch("gpu_song.cli.DroneSynth", return_value=synth),
+            patch("watt_a_beat.gpu.sample_once", return_value=12.5) as sample,
+            patch("watt_a_beat.audio.sd.OutputStream", return_value=stream),
+            patch("watt_a_beat.cli.GPUSampler", return_value=sampler),
+            patch("watt_a_beat.cli.DroneSynth", return_value=synth),
         ):
             if stage == "sampler":
                 sample.side_effect = failure
@@ -133,11 +133,11 @@ def test_audio_stop_failure_still_stops_sampler() -> None:
         stream.stop.side_effect = RuntimeError("stop failed")
         stream.close.side_effect = resource.close
         with (
-            patch("gpu_song.gpu.sample_once", return_value=12.5),
-            patch("gpu_song.audio.sd.OutputStream", return_value=stream),
-            patch("gpu_song.cli.GPUSampler", return_value=sampler),
-            patch("gpu_song.cli.DroneSynth", return_value=synth),
-            patch("gpu_song.cli.time.sleep", side_effect=KeyboardInterrupt),
+            patch("watt_a_beat.gpu.sample_once", return_value=12.5),
+            patch("watt_a_beat.audio.sd.OutputStream", return_value=stream),
+            patch("watt_a_beat.cli.GPUSampler", return_value=sampler),
+            patch("watt_a_beat.cli.DroneSynth", return_value=synth),
+            patch("watt_a_beat.cli.time.sleep", side_effect=KeyboardInterrupt),
         ):
             try:
                 with pytest.raises(RuntimeError):

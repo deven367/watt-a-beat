@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>watt-a-beat — a drone pitched from your GPU</title>
+<meta name="description" content="Hum a continuous musical drone whose pitch follows Apple Silicon GPU usage.">
+<meta name="theme-color" content="#0c0d0f">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0c0d0f; --panel: #131518; --inset: #070809; --line: #25282d;
+    --text: #ebe8e2; --muted: #a09e97; --accent: #ffb224;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main, footer { max-width: 50rem; margin: auto; padding: 0 1.25rem; }
+  p { margin: 0 0 1rem; }
+  a { color: var(--accent); text-underline-offset: 0.2em; }
+  code, pre { font-family: var(--mono); font-size: 0.9em; }
+  code { white-space: nowrap; } /* never break a flag between its dashes and its name */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* Silk-screened panel labels */
+  h2, th, .label {
+    margin: 0; font: 500 0.75rem/1 var(--mono); letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  section, footer { padding-top: 3.5rem; padding-bottom: 3.5rem; border-top: 1px solid var(--line); }
+  section > h2, footer > h2 { margin-bottom: 2rem; }
+  .fine { font-size: 0.875rem; color: var(--muted); }
+
+  .hero { padding: clamp(4rem, 12vw, 7.5rem) 0 3rem; }
+  h1 { margin: 1.5rem 0; font: 600 clamp(3rem, 11vw, 5.5rem)/1 var(--mono); letter-spacing: -0.05em; }
+  .tagline { max-width: 30ch; font-size: clamp(1.2rem, 3vw, 1.5rem); line-height: 1.35; text-wrap: balance; }
+  .lede { max-width: 58ch; color: var(--muted); }
+
+  .cmd {
+    display: flex; align-items: center; gap: 1rem; width: fit-content; max-width: 100%;
+    margin: 2rem 0 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem;
+    background: var(--inset); border: 1px solid var(--line); border-radius: 0.5rem;
+  }
+  .cmd code { flex: 1; overflow-x: auto; white-space: nowrap; }
+  .cmd code::before { content: "$ "; color: var(--muted); }
+  button {
+    min-width: 5.5rem; padding: 0.55rem 0.9rem; font: 500 0.8rem var(--mono); cursor: pointer;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 0.375rem;
+    transition: border-color 0.15s;
+  }
+  button:hover { border-color: var(--muted); }
+
+  /* Audition panel */
+  .panel { margin-bottom: 4rem; padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.875rem; }
+  .panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .led { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #3b2f17; transition: background 0.15s, box-shadow 0.15s; }
+  [data-playing] .led { background: var(--accent); box-shadow: 0 0 0.6rem var(--accent); }
+  .display { padding: 0.75rem; color: var(--accent); background: var(--inset); border: 1px solid var(--line); border-radius: 0.5rem; }
+  #status { margin: 0; min-height: 3em; font-size: clamp(0.7rem, 2.8vw, 1rem); line-height: 1.5; white-space: pre-wrap; }
+  canvas { display: block; width: 100%; height: 7rem; margin-top: 0.5rem; }
+  .controls { display: grid; gap: 1.25rem; align-items: center; margin: 1.25rem 0; }
+  #play { color: #14100a; background: var(--accent); border-color: var(--accent); }
+  #play:disabled { opacity: 0.4; cursor: not-allowed; }
+  .load, .drums, .tracks { display: flex; align-items: center; gap: 0.75rem; }
+  .load input { flex: 1; min-width: 0; }
+  input { accent-color: var(--accent); }
+  output { min-width: 3.5rem; font: 0.8rem var(--mono); text-align: right; }
+  .seg { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.25rem; }
+  .seg label {
+    padding: 0.5rem 0; font: 500 0.75rem var(--mono); text-align: center; cursor: pointer;
+    color: var(--muted); border: 1px solid var(--line); border-radius: 0.375rem;
+  }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(:checked) { color: #14100a; background: var(--accent); border-color: var(--accent); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .panel .fine { margin: 0; }
+
+  .steps { display: grid; gap: 2rem 3rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { counter-increment: step; }
+  .steps li::before { content: counter(step, decimal-leading-zero); font: 500 0.8rem var(--mono); color: var(--accent); }
+  h3 { margin: 0.4rem 0 0.25rem; font-size: 1rem; }
+  .steps p, .presets p, td:last-child { margin: 0; color: var(--muted); }
+
+  .presets { margin: 0; padding: 0; list-style: none; }
+  .presets li {
+    display: grid; grid-template-columns: 4rem 3.5rem 1fr; gap: 1rem; align-items: center;
+    padding: 1rem 0; border-top: 1px solid var(--line);
+  }
+  .presets svg { width: 100%; height: 2rem; }
+  .presets path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
+  .presets code { color: var(--accent); }
+
+  /* Options: stacked rows on phones, a real table from 36rem up */
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  thead { display: none; }
+  tr { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+  th, td { padding: 0; text-align: left; }
+  td:last-child { grid-column: 1 / -1; }
+  td:first-child { color: var(--accent); }
+
+  @media (min-width: 36rem) {
+    #status { min-height: 0; }
+    .display { padding: 1rem; }
+    .controls { grid-template-columns: auto 1fr auto; }
+    .load { grid-column: 2 / 4; }
+    .tracks { grid-column: 1 / 3; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .presets li { grid-template-columns: 5rem 4.5rem 1fr; gap: 1.5rem; }
+    thead { display: table-header-group; }
+    tr { display: table-row; }
+    th, td { padding: 0.7rem 1.5rem 0.7rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+    th { padding-top: 0; border: 0; }
+    td:first-child { white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <p class="label">A CLI instrument for Apple Silicon</p>
+    <h1>watt-a-beat</h1>
+    <p class="tagline">Hum a continuous musical drone whose pitch follows Apple Silicon GPU usage.</p>
+    <p class="lede">Higher GPU load → higher note on a minor pentatonic scale, with a short portamento glide so it feels like humming rather than jumping.</p>
+    <div class="cmd"><code>sudo uv run watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+    <p class="fine">Requires macOS on Apple Silicon, Python 3.12+, and root access for <code>powermetrics</code>.</p>
+  </header>
+
+  <div class="panel" id="panel" role="group" aria-labelledby="audition-h">
+    <header><h2 id="audition-h">Audition</h2><span class="led"></span></header>
+    <div class="display">
+      <pre id="status">[hum] GPU  42.3% → G3 ( 196.0 Hz)  drums  90.0 BPM</pre>
+      <canvas id="scope" aria-hidden="true"></canvas>
+    </div>
+    <div class="controls">
+      <button type="button" id="play">Play</button>
+      <label class="load">
+        <span class="label">GPU load</span>
+        <input type="range" id="load" min="0" max="100" step="0.1" value="42.3">
+        <output id="load-out" for="load">42.3%</output>
+      </label>
+      <div class="tracks" role="radiogroup" aria-labelledby="track-l">
+        <span class="label" id="track-l">Track</span>
+        <div class="seg" id="tracks">
+          <label><input type="radio" name="track" value="hum" checked>hum</label>
+          <label><input type="radio" name="track" value="warm">warm</label>
+          <label><input type="radio" name="track" value="buzz">buzz</label>
+          <label><input type="radio" name="track" value="pulse">pulse</label>
+          <label><input type="radio" name="track" value="glass">glass</label>
+        </div>
+      </div>
+      <label class="drums"><input type="checkbox" id="drums" checked><span class="label">Drums</span></label>
+    </div>
+    <p class="fine">A Web Audio sketch of the synth at its defaults: root <code>A2</code>, 2 octaves, 120 ms glide, 500 ms usage smoothing. The CLI reads the load from <code>powermetrics</code>; here you set it by hand.</p>
+  </div>
+
+  <section aria-labelledby="how-h">
+    <h2 id="how-h">How it works</h2>
+    <ol class="steps">
+      <li><h3>Sample</h3><p>A background thread samples GPU HW active residency via <code>powermetrics</code>.</p></li>
+      <li><h3>Smooth and map</h3><p>The usage signal is exponentially eased (<code>--smooth</code>), then mapped onto a minor pentatonic spanning <code>--octaves</code> from <code>--root</code>, so jumps in GPU load glide through the scale up and down.</p></li>
+      <li><h3>Drone</h3><p>A streaming drone glides toward that pitch; timbre comes from the selected track.</p></li>
+      <li><h3>Drums</h3><p>Optional procedural drums (kick / snare / hats) ride underneath. BPM and pattern density rise with GPU load; hits are scheduled at sixteenth-note boundaries.</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="tracks-h">
+    <h2 id="tracks-h">Tracks</h2>
+    <ul class="presets">
+      <li><svg data-wave="hum" viewBox="0 0 96 32" aria-hidden="true"></svg><code>hum</code><div><strong>Hum</strong><p>Pure sine — the original soft drone</p></div></li>
+      <li><svg data-wave="warm" viewBox="0 0 96 32" aria-hidden="true"></svg><code>warm</code><div><strong>Warm pad</strong><p>Two slightly detuned sines for a chorused hum</p></div></li>
+      <li><svg data-wave="buzz" viewBox="0 0 96 32" aria-hidden="true"></svg><code>buzz</code><div><strong>Buzz</strong><p>Soft saw via harmonics — edgier under load</p></div></li>
+      <li><svg data-wave="pulse" viewBox="0 0 96 32" aria-hidden="true"></svg><code>pulse</code><div><strong>Pulse</strong><p>Rounded square — hollow, rhythmic feel</p></div></li>
+      <li><svg data-wave="glass" viewBox="0 0 96 32" aria-hidden="true"></svg><code>glass</code><div><strong>Glass</strong><p>Bright partials with a light shimmer</p></div></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="options-h">
+    <h2 id="options-h">CLI options</h2>
+    <table>
+      <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>--interval MS</code></td><td><code>500</code></td><td>Sample interval for powermetrics; at least <code>100</code> ms</td></tr>
+        <tr><td><code>--root NOTE</code></td><td><code>A2</code></td><td>Root of the minor pentatonic (e.g. <code>C3</code>)</td></tr>
+        <tr><td><code>--octaves N</code></td><td><code>2.0</code></td><td>Positive scale span in octaves</td></tr>
+        <tr><td><code>--volume V</code></td><td><code>0.25</code></td><td>Peak volume in <code>(0, 1]</code></td></tr>
+        <tr><td><code>--glide MS</code></td><td><code>120</code></td><td>Nonnegative portamento time constant</td></tr>
+        <tr><td><code>--smooth MS</code></td><td><code>500</code></td><td>Nonnegative usage smoothing time constant; <code>0</code> disables</td></tr>
+        <tr><td><code>--track NAME</code></td><td>dropdown</td><td>Timbre: <code>hum</code>, <code>warm</code>, <code>buzz</code>, <code>pulse</code>, <code>glass</code></td></tr>
+        <tr><td><code>--drums</code> / <code>--no-drums</code></td><td>ask / on</td><td>Procedural kick/snare/hats under the drone</td></tr>
+        <tr><td><code>--drum-level V</code></td><td><code>0.55</code></td><td>Drum mix level <code>0–1</code></td></tr>
+        <tr><td><code>--version</code></td><td>—</td><td>Print the version and exit</td></tr>
+      </tbody>
+    </table>
+    <div class="cmd"><code>sudo uv run watt-a-beat --track warm --drums --drum-level 0.6</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+    <p class="fine">Without <code>--track</code> on a TTY, a dropdown asks for the timbre and a prompt asks about drums. Non-interactive runs default to <code>hum</code> with drums on. Invalid values exit with code <code>2</code> before GPU sampling or audio startup. Ctrl+C stops cleanly.</p>
+  </section>
+</main>
+
+<footer>
+  <h2>Install</h2>
+  <p>Clone <a href="https://github.com/deven367/watt-a-beat">deven367/watt-a-beat</a>, then sync dependencies with <a href="https://docs.astral.sh/uv/">uv</a>:</p>
+  <div class="cmd"><code>uv sync --group dev</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+  <p class="fine">watt-a-beat runs locally on your Mac. It needs <code>sudo</code> only because <code>powermetrics</code> must run as root.</p>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Model: mirrors watt_a_beat/audio.py and drums.py at the CLI defaults ----
+const SMOOTH = 0.5, GLIDE = 0.12, VOLUME = 0.25, FLOOR = 0.35, DRUM_LEVEL = 0.55, DETUNE = 1.004;
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SCALE = []; // minor pentatonic from A2 (MIDI 45) over 2 octaves
+for (let d = 0; ; d++) {
+  const midi = 45 + 12 * Math.floor(d / 5) + [0, 3, 5, 7, 10][d % 5];
+  if (midi > 45 + 24) break;
+  SCALE.push({ name: NAMES[midi % 12] + (Math.floor(midi / 12) - 1), hz: 440 * 2 ** ((midi - 69) / 12) });
+}
+// Round half to even, like Python's round() and np.rint().
+const rint = x => { const r = Math.round(x); return r - x === 0.5 && r % 2 ? r - 1 : r; };
+const noteFor = usage => SCALE[rint(usage / 100 * (SCALE.length - 1))];
+
+// Sine amplitude per harmonic (h[0] is the fundamental).
+const TRACKS = {
+  hum:   { h: [1] },
+  warm:  { h: [0.55], detuned: 0.45 },
+  buzz:  { h: [1, 2, 3, 4, 5, 6, 7, 8].map(n => 2 / Math.PI / n) },
+  pulse: { h: [1, 0, 1 / 3, 0, 1 / 5, 0, 1 / 7].map(a => a * 4 / Math.PI * 0.55) },
+  glass: { h: [0.7, 0, 0.22, 0, 0.08], shimmer: 0.08 },
+};
+const wave = (t, phase) =>
+  t.h.reduce((sum, a, i) => sum + a * Math.sin((i + 1) * phase), (t.detuned || 0) * Math.sin(DETUNE * phase));
+
+const KICK_IDLE = '1000000010000000', KICK_BUSY = '1000100010001010', SNARE = '0000100000001000';
+
+let track = 'hum', drumsOn = true, playing = false;
+let target = 42.3, usage = target, note = noteFor(usage), hz = note.hz, bpm = 90;
+
+const pad = (x, width) => x.toFixed(1).padStart(width);
+const statusText = () =>
+  `[${track}] GPU ${pad(usage, 5)}% → ${note.name} (${pad(note.hz, 6)} Hz)` +
+  (drumsOn ? `  drums ${pad(bpm, 5)} BPM` : '');
+
+// ---- Audio ----
+// WaveShaper clamps its input to ±1, so signals run at half scale and the tanh curves undo it.
+const HALF = 0.5;
+let ctx, a, kit, step = 0, nextStep = 0;
+
+function build() {
+  ctx = new AudioContext();
+  const gain = value => new GainNode(ctx, { gain: value });
+  const tanh = k => new WaveShaperNode(ctx, {
+    curve: Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(k * (i / 512 - 1))),
+  });
+  a = {
+    osc: new OscillatorNode(ctx, { frequency: hz }),
+    osc2: new OscillatorNode(ctx, { frequency: hz, detune: 1200 * Math.log2(DETUNE) }),
+    detuned: gain(0), shimmer: gain(1), lfo: new OscillatorNode(ctx, { frequency: 5.5 }), depth: gain(0),
+    amp: gain(0), drums: gain(DRUM_LEVEL * HALF), out: gain(0),
+  };
+  const master = tanh(1 / HALF);
+  a.osc.connect(a.shimmer);
+  a.osc2.connect(a.detuned).connect(a.shimmer);
+  a.lfo.connect(a.depth).connect(a.shimmer.gain);
+  a.shimmer.connect(tanh(1.2 / HALF)).connect(a.amp).connect(master);
+  a.drums.connect(master).connect(a.out).connect(ctx.destination);
+  for (const o of [a.osc, a.osc2, a.lfo]) o.start();
+
+  const oneShot = (seconds, fn) => {
+    const rate = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(seconds * rate), rate);
+    const data = buf.getChannelData(0);
+    for (let i = 0, prev = 0; i < data.length; i++) {
+      const n = (Math.random() * 2 - 1) * Math.sqrt(3); // unit-variance white noise
+      data[i] = fn(i / rate, n - prev);                  // differenced noise is the bright part
+      prev = n;
+    }
+    return buf;
+  };
+  const { sin, exp, PI } = Math;
+  kit = {
+    kick: oneShot(0.22, t => sin(2 * PI * (140 / 22 * (1 - exp(-22 * t)) + 38 * t)) * exp(-14 * t) + 0.35 * exp(-180 * t)),
+    snare: oneShot(0.16, (t, n) => 0.35 * sin(2 * PI * 180 * t) * exp(-28 * t) + 0.55 * n * exp(-22 * t)),
+    hat: oneShot(0.06, (t, n) => 0.28 * n * exp(-55 * t)),
+  };
+  applyTrack();
+}
+
+function applyTrack() {
+  const t = TRACKS[track], imag = [0, ...t.h.map(x => x * HALF)];
+  a.osc.setPeriodicWave(new PeriodicWave(ctx, { real: imag.map(() => 0), imag, disableNormalization: true }));
+  a.detuned.gain.value = (t.detuned || 0) * HALF;
+  a.depth.gain.value = t.shimmer || 0;
+}
+
+function hit(buffer, when, level = 1) {
+  const src = new AudioBufferSourceNode(ctx, { buffer });
+  src.connect(new GainNode(ctx, { gain: level })).connect(a.drums);
+  src.start(when);
+}
+
+// Queue the sixteenth-note steps that start within the next 100 ms.
+function scheduleDrums(dt) {
+  const u = usage / 100, now = ctx.currentTime;
+  bpm += (72 + (148 - 72) * u - bpm) * (1 - Math.exp(-dt / 0.28));
+  for (nextStep = Math.max(nextStep, now); nextStep < now + 0.1; nextStep += 15 / bpm) {
+    const s = step++ % 16;
+    if (+(u > 0.55 ? KICK_BUSY : KICK_IDLE)[s]) hit(kit.kick, nextStep);
+    if (+SNARE[s]) hit(kit.snare, nextStep);
+    else if (u > 0.75 && [6, 10, 14].includes(s)) hit(kit.snare, nextStep, 0.35);
+    if (u > 0.35 || s % 2 === 0) hit(kit.hat, nextStep, 0.7 + 0.3 * u);
+  }
+}
+
+// ---- Display ----
+const scope = $('scope'), pen = scope.getContext('2d');
+
+function render() {
+  $('status').textContent = statusText();
+  const w = scope.width, h = scope.height, t = TRACKS[track];
+  const level = FLOOR + (1 - FLOOR) * usage / 100;
+  const shimmer = playing && t.shimmer && !reduceMotion
+    ? 1 + t.shimmer * Math.sin(2 * Math.PI * 5.5 * performance.now() / 1000) : 1;
+  pen.clearRect(0, 0, w, h);
+  pen.strokeStyle = getComputedStyle(scope).color;
+  pen.lineWidth = h / 70;
+  pen.beginPath();
+  for (let x = 0; x <= w; x += 2) { // 25 ms of the drone
+    const y = h / 2 - Math.tanh(1.2 * wave(t, 2 * Math.PI * hz * 0.025 * x / w) * shimmer) * level * h / 2;
+    x ? pen.lineTo(x, y) : pen.moveTo(x, y);
+  }
+  pen.stroke();
+}
+
+// One loop eases usage and pitch, schedules drums, and redraws. It sleeps once everything settles.
+let frame = 0, last = 0;
+function wake() {
+  if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+}
+function tick(now) {
+  const dt = Math.min(Math.max(now - last, 0), 100) / 1000;
+  last = now;
+  usage += (target - usage) * (1 - Math.exp(-dt / SMOOTH));
+  if (Math.abs(target - usage) < 0.005) usage = target;
+  if (note !== noteFor(usage)) {
+    note = noteFor(usage);
+    if (ctx) for (const o of [a.osc, a.osc2]) o.frequency.setTargetAtTime(note.hz, ctx.currentTime, GLIDE);
+  }
+  hz += (note.hz - hz) * (1 - Math.exp(-dt / GLIDE));
+  if (Math.abs(note.hz - hz) < 0.01) hz = note.hz;
+  if (playing) {
+    a.amp.gain.setTargetAtTime(VOLUME * (FLOOR + (1 - FLOOR) * usage / 100) * HALF, ctx.currentTime, 0.02);
+    if (drumsOn) scheduleDrums(dt);
+  }
+  render();
+  frame = playing || usage !== target || hz !== note.hz ? requestAnimationFrame(tick) : 0;
+}
+
+// ---- Controls ----
+$('play').disabled = !window.AudioContext;
+$('play').onclick = () => {
+  playing = !playing;
+  if (!ctx) build();
+  if (playing) ctx.resume();
+  else setTimeout(() => playing || ctx.suspend(), 150); // after the fade-out
+  a.out.gain.setTargetAtTime(+playing, ctx.currentTime, 0.02);
+  $('play').textContent = playing ? 'Stop' : 'Play';
+  $('panel').toggleAttribute('data-playing', playing);
+  wake();
+};
+$('load').oninput = e => {
+  target = +e.target.value;
+  $('load-out').textContent = `${target.toFixed(1)}%`;
+  e.target.setAttribute('aria-valuetext', `${target.toFixed(1)}%, ${noteFor(target).name}`);
+  wake();
+};
+$('tracks').onchange = e => { track = e.target.value; if (ctx) applyTrack(); wake(); };
+$('drums').onchange = e => { drumsOn = e.target.checked; wake(); };
+document.addEventListener('visibilitychange', () => playing && (document.hidden ? ctx.suspend() : ctx.resume()));
+new ResizeObserver(() => {
+  const ratio = devicePixelRatio || 1;
+  scope.width = scope.clientWidth * ratio;
+  scope.height = scope.clientHeight * ratio;
+  render();
+}).observe(scope);
+
+// Track list: two cycles of each timbre, drawn from the same harmonics the synth uses.
+for (const svg of document.querySelectorAll('[data-wave]')) {
+  let d = '';
+  for (let x = 0; x <= 96; x++) {
+    const y = 16 - 14 * Math.tanh(1.2 * wave(TRACKS[svg.dataset.wave], x / 96 * 4 * Math.PI));
+    d += `${x ? 'L' : 'M'}${x} ${y.toFixed(1)}`;
+  }
+  svg.innerHTML = `<path d="${d}"/>`;
+}
+
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.onclick = async () => {
+    const code = button.previousElementSibling;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = 'Copied';
+    } catch { // clipboard blocked: select the command so the visitor can copy it
+      getSelection().selectAllChildren(code);
+      button.textContent = 'Press ⌘C';
+    }
+    setTimeout(() => button.textContent = 'Copy', 1500);
+  };
+}
+</script>
+</body>
+</html>

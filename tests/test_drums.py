@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from gpu_song.drums import DrumMachine
+from watt_a_beat.drums import DrumMachine
 
 
 def test_render_produces_signal() -> None:

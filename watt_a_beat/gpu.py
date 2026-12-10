@@ -71,7 +71,7 @@ def sample_once(interval_ms: int = 500, timeout: float | None = None) -> float:
         if "superuser" in lowered or "root" in lowered or result.returncode == 1:
             raise GPUSampleError(
                 "powermetrics requires root. Re-run with sudo, e.g.\n"
-                "  sudo uv run gpu-song"
+                "  sudo uv run watt-a-beat"
             )
         raise GPUSampleError(
             f"powermetrics failed (exit {result.returncode}): {combined.strip()}"

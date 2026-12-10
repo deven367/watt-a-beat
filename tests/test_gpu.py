@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from gpu_song.gpu import (
+from watt_a_beat.gpu import (
     GPUSampleError,
     GPUSampler,
     parse_powermetrics_output,
@@ -49,7 +49,7 @@ def test_sample_once_success() -> None:
         stdout=SAMPLE_OUTPUT,
         stderr="",
     )
-    with patch("gpu_song.gpu.subprocess.run", return_value=result) as run:
+    with patch("watt_a_beat.gpu.subprocess.run", return_value=result) as run:
         usage = sample_once(interval_ms=200)
     assert usage == pytest.approx(22.25)
     cmd = run.call_args.args[0]
@@ -64,7 +64,7 @@ def test_sample_once_requires_root() -> None:
         stderr="powermetrics must be invoked as the superuser\n",
     )
     with (
-        patch("gpu_song.gpu.subprocess.run", return_value=result),
+        patch("watt_a_beat.gpu.subprocess.run", return_value=result),
         pytest.raises(GPUSampleError, match="requires root"),
     ):
         sample_once()
@@ -73,7 +73,7 @@ def test_sample_once_requires_root() -> None:
 def test_sample_once_missing_binary() -> None:
     with (
         patch(
-            "gpu_song.gpu.subprocess.run",
+            "watt_a_beat.gpu.subprocess.run",
             side_effect=FileNotFoundError("powermetrics"),
         ),
         pytest.raises(GPUSampleError, match="not found"),
@@ -84,7 +84,7 @@ def test_sample_once_missing_binary() -> None:
 def test_sample_once_timeout() -> None:
     with (
         patch(
-            "gpu_song.gpu.subprocess.run",
+            "watt_a_beat.gpu.subprocess.run",
             side_effect=subprocess.TimeoutExpired(cmd="powermetrics", timeout=1),
         ),
         pytest.raises(GPUSampleError, match="timed out"),
@@ -115,7 +115,7 @@ def test_sampler_stop_waits_for_blocked_worker() -> None:
 
     stopper = threading.Thread(target=stop)
     worker = None
-    with patch("gpu_song.gpu.sample_once", side_effect=sample):
+    with patch("watt_a_beat.gpu.sample_once", side_effect=sample):
         try:
             sampler.start()
             worker = sampler._thread
@@ -166,7 +166,7 @@ def test_stopped_sampler_restarts_background_sampling() -> None:
         sampler._stop.wait()
         return usage
 
-    with patch("gpu_song.gpu.sample_once", side_effect=sample):
+    with patch("watt_a_beat.gpu.sample_once", side_effect=sample):
         try:
             sampler.start()
             first_worker = sampler._thread

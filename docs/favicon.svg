@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>watt-a-beat</title>
+  <!-- Chip pins: 2 units wide on even coordinates, so they land on whole pixels at 16 and 32 px. -->
+  <path fill="#ffb224" d="M10 0h2v5h-2zM20 0h2v5h-2zM10 27h2v5h-2zM20 27h2v5h-2zM0 10h5v2H0zM0 20h5v2H0zM27 10h5v2h-5zM27 20h5v2h-5z"/>
+  <!-- Chip body: dark tile carries the mark on light tabs; the amber pins and wave carry it on dark ones. -->
+  <rect x="4" y="4" width="24" height="24" rx="5" fill="#14161a"/>
+  <!-- One cycle of the drone. -->
+  <path fill="none" stroke="#ffb224" stroke-width="3" stroke-linecap="round" d="M8.5 16c2.5-9 5-9 7.5 0s5 9 7.5 0"/>
+</svg>

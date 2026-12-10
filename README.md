@@ -1,4 +1,4 @@
-# gpu-song
+# watt-a-beat
 
 Hum a continuous musical drone whose pitch follows Apple Silicon GPU usage.
 
@@ -12,6 +12,16 @@ portamento glide so it feels like humming rather than jumping.
 - Root access for `powermetrics` (GPU residency sampling)
 
 ## Install
+
+From PyPI:
+
+```bash
+pip install watt-a-beat
+# or with uv:
+uv tool install watt-a-beat
+```
+
+From source (for development):
 
 ```bash
 uv sync --group dev
@@ -28,13 +38,13 @@ uv run pytest
 `powermetrics` must run as root:
 
 ```bash
-sudo uv run gpu-song
+sudo uv run watt-a-beat
 ```
 
 Or as a module:
 
 ```bash
-sudo uv run python -m gpu_song
+sudo uv run python -m watt_a_beat
 ```
 
 ### Options
@@ -61,13 +71,13 @@ timbre to use. A confirm prompt asks about drums unless `--drums` /
 Example:
 
 ```bash
-sudo uv run gpu-song --track warm --drums --drum-level 0.6
+sudo uv run watt-a-beat --track warm --drums --drum-level 0.6
 ```
 
 Status line while running:
 
 ```text
-GPU  42.3% → E4 (329.6 Hz)
+[hum] GPU  42.3% → G3 ( 196.0 Hz)  drums 104.1 BPM
 ```
 
 Ctrl+C stops cleanly, including during startup. Shutdown waits for any
@@ -83,3 +93,7 @@ are closed on startup and shutdown failures.
 3. A streaming drone glides toward that pitch; timbre comes from the selected track (`hum` / `warm` / `buzz` / `pulse` / `glass`)
    — `warm` keeps two independent oscillator phases continuous across buffers
 4. Optional procedural drums (kick / snare / hats) ride underneath — BPM and pattern density rise with GPU load; hits are scheduled at sixteenth-note boundaries
+
+## Roadmap
+
+- Multi-GPU backend support (NVIDIA, AMD, Intel, and pluggable samplers alongside Apple Silicon `powermetrics`)
