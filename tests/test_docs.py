@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from watt_a_beat.audio import _PENTATONIC_INTERVALS, DroneSynth, UsageMapper
 from watt_a_beat.cli import build_parser
-from watt_a_beat.drums import _KICK_BUSY, _KICK_IDLE, _SNARE, DrumMachine
 from watt_a_beat.tracks import DEFAULT_TRACK, TRACKS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,33 +93,12 @@ def test_cli_options_table_matches_parser() -> None:
             assert actual == str(expected), f"{flag}: {actual!r} != {expected!r}"
 
 
-def test_web_audio_synth_constants_match_python_defaults() -> None:
-    html = _html()
-    synth = DroneSynth()
-    mapper = UsageMapper()
-    drums = DrumMachine()
-
-    consts = dict(
-        re.findall(
-            r"\b(SMOOTH|GLIDE|VOLUME|FLOOR|DRUM_LEVEL)\s*=\s*([0-9.]+)", html
-        )
+def test_embedded_spec_matches_package_spec() -> None:
+    script = re.search(
+        r'<script type="application/json" id="watt-a-beat-spec">(.*?)</script>',
+        _html(),
+        re.DOTALL,
     )
-    assert float(consts["SMOOTH"]) == synth.smooth_ms / 1000.0
-    assert float(consts["GLIDE"]) == synth.glide_ms / 1000.0
-    assert float(consts["VOLUME"]) == synth.volume
-    assert float(consts["FLOOR"]) == synth.volume_floor
-    assert float(consts["DRUM_LEVEL"]) == synth.drum_level
-
-    # Scale definition: root MIDI, 2-octave span, minor pentatonic intervals
-    intervals_str = ", ".join(str(i) for i in _PENTATONIC_INTERVALS)
-    assert f"const midi = {mapper.root_midi} + 12 * Math.floor(d / 5) + [{intervals_str}][d % 5];" in html
-    assert f"if (midi > {mapper.root_midi} + {int(12 * mapper.octaves)}) break;" in html
-
-    # Drum 16-step patterns and BPM range
-    def bits(pat: tuple[int, ...]) -> str:
-        return "".join(str(b) for b in pat)
-
-    assert f"KICK_IDLE = '{bits(_KICK_IDLE)}'" in html
-    assert f"KICK_BUSY = '{bits(_KICK_BUSY)}'" in html
-    assert f"SNARE = '{bits(_SNARE)}'" in html
-    assert f"{int(drums.bpm_min)} + ({int(drums.bpm_max)} - {int(drums.bpm_min)}) * u" in html
+    assert script is not None
+    package_spec = (ROOT / "watt_a_beat" / "spec.json").read_text(encoding="utf-8")
+    assert json.loads(script.group(1)) == json.loads(package_spec)

@@ -1,0 +1,39 @@
+{
+  "scale": {
+    "root_note": "A2",
+    "root_midi": 45,
+    "octaves": 2.0,
+    "pentatonic_intervals": [0, 3, 5, 7, 10]
+  },
+  "synth": {
+    "volume": 0.25,
+    "volume_floor": 0.35,
+    "glide_ms": 120.0,
+    "smooth_ms": 500.0,
+    "detune_ratio": 1.004,
+    "shimmer_hz": 5.5,
+    "interval_ms": 500
+  },
+  "tracks": {
+    "default": "hum",
+    "presets": [
+      {"id": "hum", "label": "Hum", "description": "Pure sine — the original soft drone"},
+      {"id": "warm", "label": "Warm pad", "description": "Two slightly detuned sines for a chorused hum"},
+      {"id": "buzz", "label": "Buzz", "description": "Soft saw via harmonics — edgier under load"},
+      {"id": "pulse", "label": "Pulse", "description": "Rounded square — hollow, rhythmic feel"},
+      {"id": "glass", "label": "Glass", "description": "Bright partials with a light shimmer"}
+    ]
+  },
+  "drums": {
+    "level": 0.55,
+    "bpm_min": 72.0,
+    "bpm_max": 148.0,
+    "patterns": {
+      "kick_idle": "1000000010000000",
+      "kick_busy": "1000100010001010",
+      "snare": "0000100000001000",
+      "hat_idle": "1010101010101010",
+      "hat_busy": "1111111111111111"
+    }
+  }
+}

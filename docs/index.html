@@ -211,17 +211,64 @@
   <p class="fine">Or clone <a href="https://github.com/deven367/watt-a-beat">deven367/watt-a-beat</a> and run <code>uv sync --group dev</code>. watt-a-beat runs locally on your Mac and needs <code>sudo</code> only because <code>powermetrics</code> must run as root.</p>
 </footer>
 
+<script type="application/json" id="watt-a-beat-spec">
+{
+  "scale": {
+    "root_note": "A2",
+    "root_midi": 45,
+    "octaves": 2.0,
+    "pentatonic_intervals": [0, 3, 5, 7, 10]
+  },
+  "synth": {
+    "volume": 0.25,
+    "volume_floor": 0.35,
+    "glide_ms": 120.0,
+    "smooth_ms": 500.0,
+    "detune_ratio": 1.004,
+    "shimmer_hz": 5.5,
+    "interval_ms": 500
+  },
+  "tracks": {
+    "default": "hum",
+    "presets": [
+      {"id": "hum", "label": "Hum", "description": "Pure sine — the original soft drone"},
+      {"id": "warm", "label": "Warm pad", "description": "Two slightly detuned sines for a chorused hum"},
+      {"id": "buzz", "label": "Buzz", "description": "Soft saw via harmonics — edgier under load"},
+      {"id": "pulse", "label": "Pulse", "description": "Rounded square — hollow, rhythmic feel"},
+      {"id": "glass", "label": "Glass", "description": "Bright partials with a light shimmer"}
+    ]
+  },
+  "drums": {
+    "level": 0.55,
+    "bpm_min": 72.0,
+    "bpm_max": 148.0,
+    "patterns": {
+      "kick_idle": "1000000010000000",
+      "kick_busy": "1000100010001010",
+      "snare": "0000100000001000",
+      "hat_idle": "1010101010101010",
+      "hat_busy": "1111111111111111"
+    }
+  }
+}
+</script>
+
 <script>
 const $ = id => document.getElementById(id);
+const SPEC = JSON.parse($('watt-a-beat-spec').textContent);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- Model: mirrors watt_a_beat/audio.py and drums.py at the CLI defaults ----
-const SMOOTH = 0.5, GLIDE = 0.12, VOLUME = 0.25, FLOOR = 0.35, DRUM_LEVEL = 0.55, DETUNE = 1.004;
+const SMOOTH = SPEC.synth.smooth_ms / 1000, GLIDE = SPEC.synth.glide_ms / 1000;
+const { volume: VOLUME, volume_floor: FLOOR, detune_ratio: DETUNE, shimmer_hz: SHIMMER_HZ } = SPEC.synth;
+const { level: DRUM_LEVEL, bpm_min: BPM_MIN, bpm_max: BPM_MAX } = SPEC.drums;
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const SCALE = []; // minor pentatonic from A2 (MIDI 45) over 2 octaves
+const { root_midi: rootMidi, octaves, pentatonic_intervals: intervals } = SPEC.scale;
+const maxMidi = rootMidi + Math.trunc(12 * octaves);
+const SCALE = [];
 for (let d = 0; ; d++) {
-  const midi = 45 + 12 * Math.floor(d / 5) + [0, 3, 5, 7, 10][d % 5];
-  if (midi > 45 + 24) break;
+  const midi = rootMidi + 12 * Math.floor(d / intervals.length) + intervals[d % intervals.length];
+  if (midi > maxMidi) break;
   SCALE.push({ name: NAMES[midi % 12] + (Math.floor(midi / 12) - 1), hz: 440 * 2 ** ((midi - 69) / 12) });
 }
 // Round half to even, like Python's round() and np.rint().
@@ -239,9 +286,12 @@ const TRACKS = {
 const wave = (t, phase) =>
   t.h.reduce((sum, a, i) => sum + a * Math.sin((i + 1) * phase), (t.detuned || 0) * Math.sin(DETUNE * phase));
 
-const KICK_IDLE = '1000000010000000', KICK_BUSY = '1000100010001010', SNARE = '0000100000001000';
+const {
+  kick_idle: KICK_IDLE, kick_busy: KICK_BUSY, snare: SNARE,
+  hat_idle: HAT_IDLE, hat_busy: HAT_BUSY,
+} = SPEC.drums.patterns;
 
-let track = 'hum', drumsOn = true, playing = false;
+let track = SPEC.tracks.default, drumsOn = true, playing = false;
 let target = 42.3, usage = target, note = noteFor(usage), hz = note.hz, bpm = 90;
 
 const pad = (x, width) => x.toFixed(1).padStart(width);
@@ -263,7 +313,7 @@ function build() {
   a = {
     osc: new OscillatorNode(ctx, { frequency: hz }),
     osc2: new OscillatorNode(ctx, { frequency: hz, detune: 1200 * Math.log2(DETUNE) }),
-    detuned: gain(0), shimmer: gain(1), lfo: new OscillatorNode(ctx, { frequency: 5.5 }), depth: gain(0),
+    detuned: gain(0), shimmer: gain(1), lfo: new OscillatorNode(ctx, { frequency: SHIMMER_HZ }), depth: gain(0),
     amp: gain(0), drums: gain(DRUM_LEVEL * HALF), out: gain(0),
   };
   const master = tanh(1 / HALF);
@@ -309,13 +359,13 @@ function hit(buffer, when, level = 1) {
 // Queue the sixteenth-note steps that start within the next 100 ms.
 function scheduleDrums(dt) {
   const u = usage / 100, now = ctx.currentTime;
-  bpm += (72 + (148 - 72) * u - bpm) * (1 - Math.exp(-dt / 0.28));
+  bpm += (BPM_MIN + (BPM_MAX - BPM_MIN) * u - bpm) * (1 - Math.exp(-dt / 0.28));
   for (nextStep = Math.max(nextStep, now); nextStep < now + 0.1; nextStep += 15 / bpm) {
     const s = step++ % 16;
     if (+(u > 0.55 ? KICK_BUSY : KICK_IDLE)[s]) hit(kit.kick, nextStep);
     if (+SNARE[s]) hit(kit.snare, nextStep);
     else if (u > 0.75 && [6, 10, 14].includes(s)) hit(kit.snare, nextStep, 0.35);
-    if (u > 0.35 || s % 2 === 0) hit(kit.hat, nextStep, 0.7 + 0.3 * u);
+    if (+(u > 0.35 ? HAT_BUSY : HAT_IDLE)[s]) hit(kit.hat, nextStep, 0.7 + 0.3 * u);
   }
 }
 
@@ -327,7 +377,7 @@ function render() {
   const w = scope.width, h = scope.height, t = TRACKS[track];
   const level = FLOOR + (1 - FLOOR) * usage / 100;
   const shimmer = playing && t.shimmer && !reduceMotion
-    ? 1 + t.shimmer * Math.sin(2 * Math.PI * 5.5 * performance.now() / 1000) : 1;
+    ? 1 + t.shimmer * Math.sin(2 * Math.PI * SHIMMER_HZ * performance.now() / 1000) : 1;
   pen.clearRect(0, 0, w, h);
   pen.strokeStyle = getComputedStyle(scope).color;
   pen.lineWidth = h / 70;

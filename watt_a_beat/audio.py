@@ -10,10 +10,16 @@ import numpy as np
 import sounddevice as sd
 
 from watt_a_beat.drums import DrumMachine
+from watt_a_beat.spec import SPEC
 from watt_a_beat.tracks import DEFAULT_TRACK, resolve_track
 
+_SCALE = SPEC["scale"]
+_SYNTH = SPEC["synth"]
+_DETUNE_RATIO = _SYNTH["detune_ratio"]
+_SHIMMER_HZ = _SYNTH["shimmer_hz"]
+
 # A minor pentatonic MIDI degrees relative to root: 1, b3, 4, 5, b7
-_PENTATONIC_INTERVALS = (0, 3, 5, 7, 10)
+_PENTATONIC_INTERVALS = tuple(_SCALE["pentatonic_intervals"])
 
 NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
@@ -54,8 +60,8 @@ def parse_note(note: str) -> int:
 
 
 def build_scale_freqs(
-    root_midi: int = 45,  # A2
-    octaves: float = 2.0,
+    root_midi: int = _SCALE["root_midi"],
+    octaves: float = _SCALE["octaves"],
 ) -> list[float]:
     """Build ascending minor-pentatonic frequencies from root across octaves."""
     max_midi = root_midi + int(12 * octaves)
@@ -78,8 +84,8 @@ def build_scale_freqs(
 class UsageMapper:
     """Map GPU usage percent to a target frequency on a musical scale."""
 
-    root_midi: int = 45
-    octaves: float = 2.0
+    root_midi: int = _SCALE["root_midi"]
+    octaves: float = _SCALE["octaves"]
     freqs: list[float] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -124,7 +130,7 @@ def _render_pulse(phases: np.ndarray, _t: np.ndarray) -> np.ndarray:
 
 
 def _render_glass(phases: np.ndarray, t: np.ndarray) -> np.ndarray:
-    shimmer = 1.0 + 0.08 * np.sin(2.0 * math.pi * 5.5 * t)
+    shimmer = 1.0 + 0.08 * np.sin(2.0 * math.pi * _SHIMMER_HZ * t)
     wave = (
         0.7 * np.sin(phases)
         + 0.22 * np.sin(3.0 * phases)
@@ -140,6 +146,7 @@ _RENDERERS = {
     "pulse": _render_pulse,
     "glass": _render_glass,
 }
+_ROOT_HZ = midi_to_hz(_SCALE["root_midi"])
 
 
 @dataclass
@@ -147,19 +154,19 @@ class DroneSynth:
     """Streaming drone with portamento, usage smoothing, and track timbres."""
 
     sample_rate: int = 44100
-    volume: float = 0.25
-    volume_floor: float = 0.35  # fraction of volume at 0% usage
-    glide_ms: float = 120.0
+    volume: float = _SYNTH["volume"]
+    volume_floor: float = _SYNTH["volume_floor"]  # fraction of volume at 0% usage
+    glide_ms: float = _SYNTH["glide_ms"]
     blocksize: int = 1024
     track: str = DEFAULT_TRACK
     drums: bool = True
-    drum_level: float = 0.55
-    smooth_ms: float = 500.0
+    drum_level: float = SPEC["drums"]["level"]
+    smooth_ms: float = _SYNTH["smooth_ms"]
     scale: list[float] | None = None
 
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False)
-    _target_hz: float = field(default=110.0, init=False)
-    _current_hz: float = field(default=110.0, init=False)
+    _target_hz: float = field(default=_ROOT_HZ, init=False)
+    _current_hz: float = field(default=_ROOT_HZ, init=False)
     _usage: float = field(default=0.0, init=False)
     _target_usage: float = field(default=0.0, init=False)
     _phase: float = field(default=0.0, init=False)
@@ -313,7 +320,7 @@ class DroneSynth:
         t = (sample_index + np.arange(frames, dtype=np.float64)) / self.sample_rate
 
         if track_id == "warm":
-            wave = _render_warm(phases, warm_phase + phase_steps * 1.004)
+            wave = _render_warm(phases, warm_phase + phase_steps * _DETUNE_RATIO)
         else:
             wave = _RENDERERS[track_id](phases, t)
         # Gentle soft-clip so additive tracks stay tame.
@@ -327,6 +334,6 @@ class DroneSynth:
             self._current_hz = float(hz[-1])
             self._phase = float(phases[-1] % (2.0 * math.pi))
             self._warm_phase = float(
-                (warm_phase + phase_steps[-1] * 1.004) % (2.0 * math.pi)
+                (warm_phase + phase_steps[-1] * _DETUNE_RATIO) % (2.0 * math.pi)
             )
             self._sample_index = sample_index + frames

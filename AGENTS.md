@@ -15,6 +15,7 @@ Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU u
 
 ## File map
 
+- `spec.json` and `spec.py` — shared musical defaults, track presets, and drum patterns. The Python loader reads the package resource. Update the copy embedded in `docs/index.html` when the spec changes. A parity test checks both copies.
 - `gpu.py` — `GPUSampler`: background thread polls `powermetrics --samplers gpu_power` every `--interval` ms; latest usage (0–100) kept under a lock
 - `audio.py` — `UsageMapper` (usage → scale frequency) and `DroneSynth` (streaming callback: portamento, usage-linked volume, usage smoothing, drum mix); renderers for the 5 timbres
 - `tracks.py` — frozen `TrackPreset` registry: `hum`, `warm`, `buzz`, `pulse`, `glass`

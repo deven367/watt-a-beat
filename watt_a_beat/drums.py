@@ -7,12 +7,17 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from watt_a_beat.spec import SPEC
+
+_DRUMS = SPEC["drums"]
+_PATTERNS = _DRUMS["patterns"]
+
 # 16th-note patterns over one bar (16 steps). 1 = hit.
-_KICK_IDLE = (1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0)
-_KICK_BUSY = (1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-_SNARE = (0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0)
-_HAT_IDLE = (1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0)
-_HAT_BUSY = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+_KICK_IDLE = tuple(map(int, _PATTERNS["kick_idle"]))
+_KICK_BUSY = tuple(map(int, _PATTERNS["kick_busy"]))
+_SNARE = tuple(map(int, _PATTERNS["snare"]))
+_HAT_IDLE = tuple(map(int, _PATTERNS["hat_idle"]))
+_HAT_BUSY = tuple(map(int, _PATTERNS["hat_busy"]))
 
 _KICK_LEN = 0.22
 _SNARE_LEN = 0.16
@@ -50,9 +55,9 @@ class DrumMachine:
 
     sample_rate: int = 44100
     enabled: bool = True
-    level: float = 0.55
-    bpm_min: float = 72.0
-    bpm_max: float = 148.0
+    level: float = _DRUMS["level"]
+    bpm_min: float = _DRUMS["bpm_min"]
+    bpm_max: float = _DRUMS["bpm_max"]
 
     _step: int = field(default=0, init=False)
     _pos_in_step: float = field(default=0.0, init=False)

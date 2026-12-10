@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from watt_a_beat.spec import SPEC
+
 
 @dataclass(frozen=True)
 class TrackPreset:
@@ -12,36 +14,12 @@ class TrackPreset:
     description: str
 
 
-TRACKS: tuple[TrackPreset, ...] = (
-    TrackPreset(
-        id="hum",
-        label="Hum",
-        description="Pure sine — the original soft drone",
-    ),
-    TrackPreset(
-        id="warm",
-        label="Warm pad",
-        description="Two slightly detuned sines for a chorused hum",
-    ),
-    TrackPreset(
-        id="buzz",
-        label="Buzz",
-        description="Soft saw via harmonics — edgier under load",
-    ),
-    TrackPreset(
-        id="pulse",
-        label="Pulse",
-        description="Rounded square — hollow, rhythmic feel",
-    ),
-    TrackPreset(
-        id="glass",
-        label="Glass",
-        description="Bright partials with a light shimmer",
-    ),
+TRACKS: tuple[TrackPreset, ...] = tuple(
+    TrackPreset(**preset) for preset in SPEC["tracks"]["presets"]
 )
 
 TRACK_BY_ID: dict[str, TrackPreset] = {t.id: t for t in TRACKS}
-DEFAULT_TRACK = "hum"
+DEFAULT_TRACK = SPEC["tracks"]["default"]
 
 
 def track_choices() -> list[tuple[str, str]]:

@@ -13,6 +13,7 @@ from questionary import Style
 from watt_a_beat import __version__
 from watt_a_beat.audio import DroneSynth, UsageMapper, parse_note
 from watt_a_beat.gpu import GPUSampleError, GPUSampler
+from watt_a_beat.spec import SPEC
 from watt_a_beat.tracks import (
     DEFAULT_TRACK,
     TRACK_BY_ID,
@@ -35,6 +36,7 @@ _DROPDOWN_STYLE = Style(
 
 def build_parser() -> argparse.ArgumentParser:
     track_ids = ", ".join(t.id for t in TRACKS)
+    synth = SPEC["synth"]
     parser = argparse.ArgumentParser(
         prog="watt-a-beat",
         description=(
@@ -45,43 +47,43 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--interval",
         type=int,
-        default=500,
+        default=synth["interval_ms"],
         metavar="MS",
-        help="powermetrics sample interval in milliseconds (default: 500)",
+        help="powermetrics sample interval in milliseconds (default: %(default)s)",
     )
     parser.add_argument(
         "--root",
         type=str,
-        default="A2",
-        help="root note of the minor pentatonic scale (default: A2)",
+        default=SPEC["scale"]["root_note"],
+        help="root note of the minor pentatonic scale (default: %(default)s)",
     )
     parser.add_argument(
         "--octaves",
         type=float,
-        default=2.0,
-        help="scale span in octaves (default: 2.0)",
+        default=SPEC["scale"]["octaves"],
+        help="scale span in octaves (default: %(default)s)",
     )
     parser.add_argument(
         "--volume",
         type=float,
-        default=0.25,
-        help="peak volume 0–1 (default: 0.25)",
+        default=synth["volume"],
+        help="peak volume 0–1 (default: %(default)s)",
     )
     parser.add_argument(
         "--glide",
         type=float,
-        default=120.0,
+        default=synth["glide_ms"],
         metavar="MS",
-        help="portamento time constant in milliseconds (default: 120)",
+        help="portamento time constant in milliseconds (default: %(default)g)",
     )
     parser.add_argument(
         "--smooth",
         type=float,
-        default=500.0,
+        default=synth["smooth_ms"],
         metavar="MS",
         help=(
             "usage smoothing time constant in milliseconds; "
-            "0 disables smoothing (default: 500)"
+            "0 disables smoothing (default: %(default)g)"
         ),
     )
     parser.add_argument(
@@ -103,9 +105,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--drum-level",
         type=float,
-        default=0.55,
+        default=SPEC["drums"]["level"],
         metavar="V",
-        help="drum mix level 0–1 (default: 0.55)",
+        help="drum mix level 0–1 (default: %(default)s)",
     )
     parser.add_argument(
         "--version",

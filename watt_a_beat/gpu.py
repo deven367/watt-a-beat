@@ -7,6 +7,9 @@ import subprocess
 import threading
 from dataclasses import dataclass, field
 
+from watt_a_beat.spec import SPEC
+
+_DEFAULT_INTERVAL_MS = SPEC["synth"]["interval_ms"]
 _ACTIVE_RE = re.compile(r"GPU HW active residency:\s*([\d.]+)%")
 _IDLE_RE = re.compile(r"GPU idle residency:\s*([\d.]+)%")
 
@@ -35,7 +38,9 @@ def _clamp(value: float) -> float:
     return max(0.0, min(100.0, value))
 
 
-def sample_once(interval_ms: int = 500, timeout: float | None = None) -> float:
+def sample_once(
+    interval_ms: int = _DEFAULT_INTERVAL_MS, timeout: float | None = None
+) -> float:
     """Run one powermetrics sample and return GPU usage 0–100."""
     if timeout is None:
         timeout = max(5.0, interval_ms / 1000.0 + 3.0)
@@ -84,7 +89,7 @@ def sample_once(interval_ms: int = 500, timeout: float | None = None) -> float:
 class GPUSampler:
     """Background poller that keeps the latest GPU usage percent."""
 
-    interval_ms: int = 500
+    interval_ms: int = _DEFAULT_INTERVAL_MS
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False)
     _usage: float = field(default=0.0, init=False)
     _error: str | None = field(default=None, init=False)
