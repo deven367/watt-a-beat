@@ -21,7 +21,7 @@ Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU u
 - `drums.py` — `DrumMachine`: synthesized kick/snare/hat, 16-step patterns, BPM ~72–148 from usage, denser hits when busy
 - `cli.py` — argparse flags, `questionary` prompts (track dropdown, drums confirm; both skipped when non-TTY or explicit flag → defaults `hum` + drums on), main loop, status line (usage %, note, Hz, drum BPM)
 - `docs/` — static landing page (`index.html`) and SVG favicon (`favicon.svg`), GitHub Pages ready
-- `tests/` — `test_gpu.py`, `test_audio.py`, `test_drums.py`, `test_tracks.py`, `test_cli.py`
+- `tests/` — `test_gpu.py`, `test_audio.py`, `test_drums.py`, `test_tracks.py`, `test_cli.py`, `test_docs.py`
 
 ## Invariants
 
