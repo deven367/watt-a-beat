@@ -46,6 +46,7 @@
     margin: 2rem 0 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem;
     background: var(--inset); border: 1px solid var(--line); border-radius: 0.5rem;
   }
+  .cmd + .cmd { margin-top: 0.75rem; }
   .cmd code { flex: 1; overflow-x: auto; white-space: nowrap; }
   .cmd code::before { content: "$ "; color: var(--muted); }
   button {
@@ -127,8 +128,8 @@
     <h1>watt-a-beat</h1>
     <p class="tagline">Hum a continuous musical drone whose pitch follows Apple Silicon GPU usage.</p>
     <p class="lede">Higher GPU load → higher note on a minor pentatonic scale, with a short portamento glide so it feels like humming rather than jumping.</p>
-    <div class="cmd"><code>sudo uv run watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
-    <p class="fine">Requires macOS on Apple Silicon, Python 3.12+, and root access for <code>powermetrics</code>.</p>
+    <div class="cmd"><code>pip install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+    <p class="fine">Then run <code>sudo watt-a-beat</code>. Requires macOS on Apple Silicon, Python 3.12+, and root access for <code>powermetrics</code>.</p>
   </header>
 
   <div class="panel" id="panel" role="group" aria-labelledby="audition-h">
@@ -197,16 +198,17 @@
         <tr><td><code>--version</code></td><td>—</td><td>Print the version and exit</td></tr>
       </tbody>
     </table>
-    <div class="cmd"><code>sudo uv run watt-a-beat --track warm --drums --drum-level 0.6</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+    <div class="cmd"><code>sudo watt-a-beat --track warm --drums --drum-level 0.6</code><button type="button" data-copy aria-live="polite">Copy</button></div>
     <p class="fine">Without <code>--track</code> on a TTY, a dropdown asks for the timbre and a prompt asks about drums. Non-interactive runs default to <code>hum</code> with drums on. Invalid values exit with code <code>2</code> before GPU sampling or audio startup. Ctrl+C stops cleanly.</p>
   </section>
 </main>
 
 <footer>
   <h2>Install</h2>
-  <p>Clone <a href="https://github.com/deven367/watt-a-beat">deven367/watt-a-beat</a>, then sync dependencies with <a href="https://docs.astral.sh/uv/">uv</a>:</p>
-  <div class="cmd"><code>uv sync --group dev</code><button type="button" data-copy aria-live="polite">Copy</button></div>
-  <p class="fine">watt-a-beat runs locally on your Mac. It needs <code>sudo</code> only because <code>powermetrics</code> must run as root.</p>
+  <p>Install from <a href="https://pypi.org/project/watt-a-beat/">PyPI</a> with <code>pip</code> or <a href="https://docs.astral.sh/uv/">uv</a>, then run <code>sudo watt-a-beat</code>:</p>
+  <div class="cmd"><code>pip install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+  <div class="cmd"><code>uv tool install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+  <p class="fine">Or clone <a href="https://github.com/deven367/watt-a-beat">deven367/watt-a-beat</a> and run <code>uv sync --group dev</code>. watt-a-beat runs locally on your Mac and needs <code>sudo</code> only because <code>powermetrics</code> must run as root.</p>
 </footer>
 
 <script>
