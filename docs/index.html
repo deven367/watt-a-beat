@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>watt-a-beat — a drone pitched from your GPU</title>
-<meta name="description" content="Hum a continuous musical drone whose pitch follows GPU usage on Apple Silicon or NVIDIA GPUs.">
+<title>watt-a-beat — Winamp-style floating GPU synth & visualizer</title>
+<meta name="description" content="A frameless Winamp-style floating desktop widget and CLI that hums a musical drone and beat driven by macOS or NVIDIA GPU usage.">
 <meta name="theme-color" content="#0c0d0f">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <style>
@@ -55,6 +55,33 @@
     transition: border-color 0.15s;
   }
   button:hover { border-color: var(--muted); }
+
+  /* Winamp widget showcase */
+  .widget-shot {
+    margin: 0 0 2.5rem;
+    padding: 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+  }
+  .widget-shot header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .widget-shot img {
+    display: block;
+    width: 100%;
+    max-width: 34rem;
+    height: auto;
+    margin: 0 auto 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--bg);
+  }
+  .widget-shot figcaption { margin: 0; }
 
   /* Audition panel */
   .panel { margin-bottom: 4rem; padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.875rem; }
@@ -124,13 +151,22 @@
 <body>
 <main>
   <header class="hero">
-    <p class="label">A CLI instrument for your GPU</p>
+    <p class="label">Winamp-style floating GPU synth &amp; visualizer</p>
     <h1>watt-a-beat</h1>
-    <p class="tagline">Hum a continuous musical drone whose pitch follows GPU usage.</p>
-    <p class="lede">Higher GPU load → higher note on a minor pentatonic scale, with a short portamento glide so it feels like humming rather than jumping.</p>
+    <p class="tagline">A tiny Winamp-style deck that hums and drums to your GPU load.</p>
+    <p class="lede">Park a frameless, always-on-top retro deck over your editor or terminal — 20-band peak-hold FFT bars, live oscilloscope, WindowShade mini-bar collapse, and a minor pentatonic drone + beat pitched from GPU usage.</p>
     <div class="cmd"><code>pip install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
-    <p class="fine">Then run <code>watt-a-beat</code> — no <code>sudo</code> needed on macOS (<code>ioreg</code>) or NVIDIA (<code>nvidia-smi</code>). Optional <code>--backend powermetrics</code> uses Apple Silicon HW residency with <code>sudo</code>. Requires Python 3.12+.</p>
+    <p class="fine">Then run <code>watt-a-beat --gui</code> (or <code>watt-a-beat</code> in the terminal) — no <code>sudo</code> needed on macOS (<code>ioreg</code>) or NVIDIA (<code>nvidia-smi</code>), and zero extra GUI dependencies. Requires Python 3.12+.</p>
   </header>
+
+  <figure class="widget-shot" aria-labelledby="widget-h">
+    <header>
+      <h2 id="widget-h">Winamp Classic Deck</h2>
+      <span class="label">watt-a-beat --gui</span>
+    </header>
+    <img src="./winamp-widget.png" alt="watt-a-beat frameless Winamp-style floating widget showing full deck with 20-band peak-hold FFT bars and collapsed WindowShade mini-bar" width="520" height="390">
+    <figcaption class="fine">Frameless, draggable, always-on-top desktop widget built on Python's stdlib <code>tkinter</code> — no browser tab or local server. Switch <code>BARS</code> / <code>SCOPE</code>, toggle tracks, drums, mute, and volume live, or click <code>_</code> (double-click the titlebar) to collapse into the 30 px Winamp WindowShade mini-bar.</figcaption>
+  </figure>
 
   <div class="panel" id="panel" role="group" aria-labelledby="audition-h">
     <header><h2 id="audition-h">Audition</h2><span class="led"></span></header>
@@ -201,7 +237,7 @@
         <tr><td><code>--version</code></td><td>—</td><td>Print the version and exit</td></tr>
       </tbody>
     </table>
-    <div class="cmd"><code>watt-a-beat --track warm --drums --drum-level 0.6</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+    <div class="cmd"><code>watt-a-beat --gui --track warm --drums --drum-level 0.6</code><button type="button" data-copy aria-live="polite">Copy</button></div>
     <p class="fine">Without <code>--track</code> on a TTY, a dropdown asks for the timbre and a prompt asks about drums. Non-interactive runs default to <code>hum</code> with drums on. Invalid values exit with code <code>2</code> before GPU sampling or audio startup. Ctrl+C stops cleanly.</p>
   </section>
 </main>

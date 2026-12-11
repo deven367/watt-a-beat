@@ -1,9 +1,16 @@
 # watt-a-beat
 
-Hum a continuous musical drone whose pitch follows GPU usage (Apple Silicon or NVIDIA).
+A **Winamp-style floating desktop widget** and CLI that hums a continuous
+musical drone and procedural beat pitched from your GPU usage (macOS or NVIDIA).
 
-Higher GPU load → higher note on a minor pentatonic scale, with a short
-portamento glide so it feels like humming rather than jumping.
+Higher GPU load → higher note on a minor pentatonic scale, faster drums, and
+bouncing 20-band peak-hold FFT bars in a frameless, always-on-top retro deck
+you can collapse into a 30 px Winamp WindowShade mini-bar.
+
+![watt-a-beat Winamp-style floating widget](docs/winamp-widget.png)
+
+- **Winamp Classic Deck (`watt-a-beat --gui`):** zero extra dependencies (`tkinter`), no browser tab or local server — draggable titlebar, always-on-top `TOP` pin, `BARS` / `SCOPE` visualizers, live track/drums/mute/volume controls, and one-click WindowShade mini-bar collapse
+- **Rootless GPU telemetry:** no `sudo` needed on macOS (`ioreg`) or NVIDIA (`nvidia-smi`)
 
 ## Requirements
 

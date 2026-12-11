@@ -13,6 +13,7 @@ from watt_a_beat.tracks import DEFAULT_TRACK, TRACKS
 ROOT = Path(__file__).resolve().parent.parent
 INDEX_HTML = ROOT / "docs" / "index.html"
 FAVICON_SVG = ROOT / "docs" / "favicon.svg"
+WIDGET_PNG = ROOT / "docs" / "winamp-widget.png"
 
 
 def _html() -> str:
@@ -25,6 +26,11 @@ def test_favicon_is_valid_svg() -> None:
     assert root.attrib.get("viewBox")
     title = root.find("{http://www.w3.org/2000/svg}title")
     assert title is not None and title.text == "watt-a-beat"
+
+
+def test_widget_screenshot_exists_and_is_referenced() -> None:
+    assert WIDGET_PNG.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert 'src="./winamp-widget.png"' in _html()
 
 
 def test_tracks_match_registry() -> None:
