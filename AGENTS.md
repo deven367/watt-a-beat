@@ -63,4 +63,4 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 
 - Bump `version` in `pyproject.toml`, `__version__` in `watt_a_beat/__init__.py`, and the tag together: `vX.Y.Z` — minor for features, patch for fixes — tagging the current `main`
 - Create with `gh release create vX.Y.Z --title "watt-a-beat vX.Y.Z" --notes-file <notes>`; write notes by hand (features, requirements, install & run) rather than `--generate-notes` (publishing the release triggers `.github/workflows/publish.yml`)
-- Latest: `v0.3.0` (2026-12-10) — pluggable GPU backends + NVIDIA GPU support via `nvidia-smi` (`--backend`, `--gpu`), unified sampler pacing, updated docs & parity tests
+- Latest: `v0.4.0` (2026-12-10) — rootless macOS GPU sampling via `ioreg` (default `apple` backend, no `sudo`), opt-in `--backend powermetrics`

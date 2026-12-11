@@ -1,6 +1,6 @@
 [project]
 name = "watt-a-beat"
-version = "0.3.0"
+version = "0.4.0"
 description = "Hum a musical drone and procedural beat driven by GPU usage"
 readme = "README.md"
 requires-python = ">=3.12"
