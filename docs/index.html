@@ -180,7 +180,7 @@
     <p class="label">Winamp-style floating GPU synth &amp; visualizer</p>
     <h1>watt-a-beat</h1>
     <p class="tagline">A tiny Winamp-style deck that hums and drums to your GPU load.</p>
-    <p class="lede">Park a frameless, always-on-top retro deck over your editor or terminal — 20-band peak-hold FFT bars, live oscilloscope, WindowShade mini-bar collapse, and a minor pentatonic drone + beat pitched from GPU usage.</p>
+    <p class="lede">Park a frameless, always-on-top retro deck over your editor or terminal — 20-band peak-hold FFT bars, live oscilloscope, collapsible mini-bar, and a minor pentatonic drone + beat pitched from GPU usage.</p>
     <div class="cmd"><code>pip install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
     <p class="fine">Then run <code>watt-a-beat --gui</code> (or <code>watt-a-beat</code> in the terminal) — no <code>sudo</code> needed on macOS (<code>ioreg</code>) or NVIDIA (<code>nvidia-smi</code>), and zero extra GUI dependencies. Requires Python 3.12+.</p>
   </header>
@@ -188,11 +188,11 @@
   <div class="panel" id="panel" role="group" aria-labelledby="audition-h">
     <header>
       <h2 id="audition-h">Live Winamp Deck Audition</h2>
-      <span class="stage-hint"><span class="led"></span>Click Play · drag GPU load · click _ to shade</span>
+      <span class="stage-hint"><span class="led"></span>Click Play · drag GPU load · click _ to collapse</span>
     </header>
 
     <div class="winamp" id="winamp-deck">
-      <div class="wa-titlebar" id="wa-titlebar" title="Double-click to toggle WindowShade">
+      <div class="wa-titlebar" id="wa-titlebar" title="Double-click to collapse or expand">
         <span class="wa-led" aria-hidden="true"></span>
         <span class="wa-title">WATT-A-BEAT</span>
 
@@ -204,7 +204,7 @@
         </div>
 
         <div class="wa-grip" aria-hidden="true"></div>
-        <button type="button" class="wa-winbtn" id="wa-shade" aria-label="Toggle WindowShade mini-bar" title="Toggle WindowShade mini-bar">_</button>
+        <button type="button" class="wa-winbtn" id="wa-shade" aria-label="Collapse to mini-bar" title="Collapse to mini-bar">_</button>
         <button type="button" class="wa-winbtn" id="wa-close" aria-label="Stop audition" title="Stop audition">x</button>
       </div>
 
@@ -264,7 +264,7 @@
 
     <div class="panel-foot">
       <p class="fine">Live Web Audio synth at the CLI defaults: root <code>A2</code>, 2 octaves, 120 ms glide, 500 ms smoothing. Run <code>watt-a-beat --gui</code> to float this exact frameless <code>tkinter</code> deck over your desktop — zero extra dependencies.</p>
-      <button type="button" class="shade-try" id="shade-try">Try WindowShade _</button>
+      <button type="button" class="shade-try" id="shade-try">Collapse to mini-bar _</button>
     </div>
   </div>
 
@@ -647,7 +647,7 @@ function toggleShade() {
   shaded = !shaded;
   $('winamp-deck').classList.toggle('shaded', shaded);
   $('wa-shade').textContent = shaded ? '+' : '_';
-  $('shade-try').textContent = shaded ? 'Expand Deck +' : 'Try WindowShade _';
+  $('shade-try').textContent = shaded ? 'Expand Deck +' : 'Collapse to mini-bar _';
   render();
 }
 function toggleMute() {
