@@ -12,7 +12,7 @@ from questionary import Style
 
 from watt_a_beat import __version__
 from watt_a_beat.audio import DroneSynth, UsageMapper, parse_note
-from watt_a_beat.gpu import GPUSampleError, GPUSampler
+from watt_a_beat.gpu import BACKEND_NAMES, GPUSampleError, GPUSampler
 from watt_a_beat.spec import SPEC
 from watt_a_beat.tracks import (
     DEFAULT_TRACK,
@@ -39,9 +39,22 @@ def build_parser() -> argparse.ArgumentParser:
     synth = SPEC["synth"]
     parser = argparse.ArgumentParser(
         prog="watt-a-beat",
-        description=(
-            "Hum a continuous musical drone whose pitch follows "
-            "Apple Silicon GPU usage."
+        description="Hum a continuous musical drone whose pitch follows GPU usage.",
+    )
+    parser.add_argument(
+        "--backend",
+        choices=BACKEND_NAMES,
+        default="auto",
+        help="GPU sampling backend (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--gpu",
+        type=str,
+        default=None,
+        metavar="ID",
+        help=(
+            "NVIDIA GPU index, UUID, PCI bus ID, or comma-separated list "
+            "(default: busiest GPU visible to nvidia-smi)"
         ),
     )
     parser.add_argument(
@@ -49,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=synth["interval_ms"],
         metavar="MS",
-        help="powermetrics sample interval in milliseconds (default: %(default)s)",
+        help="GPU sample interval in milliseconds (default: %(default)s)",
     )
     parser.add_argument(
         "--root",
@@ -175,6 +188,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.interval < 100:
         print("error: --interval must be >= 100 ms", file=sys.stderr)
         return 2
+    if args.gpu is not None:
+        args.gpu = args.gpu.strip()
+        if not args.gpu:
+            print("error: --gpu must be a non-empty GPU identifier", file=sys.stderr)
+            return 2
     if not math.isfinite(args.octaves) or args.octaves <= 0:
         print("error: --octaves must be finite and > 0", file=sys.stderr)
         return 2
@@ -187,8 +205,20 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         root_midi = parse_note(args.root)
+        if args.track is not None:
+            resolve_track(args.track)
+        try:
+            mapper = UsageMapper(root_midi=root_midi, octaves=args.octaves)
+        except (OverflowError, ValueError):
+            raise ValueError("--octaves exceeds the supported frequency range") from None
+        sampler = GPUSampler(
+            interval_ms=args.interval, backend=args.backend, gpu=args.gpu
+        )
         track_id = choose_track(args.track)
         drums_on = choose_drums(args.drums)
+    except GPUSampleError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -197,12 +227,6 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
     preset = TRACK_BY_ID[track_id]
-    try:
-        mapper = UsageMapper(root_midi=root_midi, octaves=args.octaves)
-    except (OverflowError, ValueError):
-        print("error: --octaves exceeds the supported frequency range", file=sys.stderr)
-        return 2
-    sampler = GPUSampler(interval_ms=args.interval)
     synth = DroneSynth(
         volume=args.volume,
         glide_ms=args.glide,
@@ -215,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Track: {preset.label} ({preset.id})")
     print(f"Drums: {'on' if drums_on else 'off'}")
-    print("watt-a-beat: sampling Apple Silicon GPU via powermetrics…")
+    print(f"watt-a-beat: sampling {sampler.backend_description}…")
     running = False
     try:
         try:

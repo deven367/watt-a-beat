@@ -1,15 +1,15 @@
 # watt-a-beat
 
-Hum a continuous musical drone whose pitch follows Apple Silicon GPU usage.
+Hum a continuous musical drone whose pitch follows GPU usage (Apple Silicon or NVIDIA).
 
 Higher GPU load → higher note on a minor pentatonic scale, with a short
 portamento glide so it feels like humming rather than jumping.
 
 ## Requirements
 
-- macOS on Apple Silicon
+- **Apple Silicon (macOS):** `powermetrics` (requires `sudo`)
+- **NVIDIA (Linux / Windows):** NVIDIA driver with `nvidia-smi` on `PATH` (no `sudo`; on Linux, install system PortAudio such as `portaudio` / `libportaudio2`)
 - Python 3.12+
-- Root access for `powermetrics` (GPU residency sampling)
 
 ## Install
 
@@ -35,7 +35,17 @@ uv run pytest
 
 ## Run
 
-`powermetrics` must run as root:
+Auto-detect selects `apple` on macOS and `nvidia` wherever `nvidia-smi` is on `PATH`.
+
+On NVIDIA GPUs (no root required):
+
+```bash
+uv run watt-a-beat
+# or target a specific GPU (index, UUID, PCI bus ID, or comma-separated list):
+uv run watt-a-beat --gpu 0
+```
+
+On Apple Silicon (`powermetrics` must run as root):
 
 ```bash
 sudo uv run watt-a-beat
@@ -44,14 +54,18 @@ sudo uv run watt-a-beat
 Or as a module:
 
 ```bash
-sudo uv run python -m watt_a_beat
+uv run python -m watt_a_beat
 ```
+
+> Note: On Linux NVIDIA machines without persistence mode enabled, each `nvidia-smi` invocation can take longer than `--interval`. Enabling `nvidia-persistenced` keeps queries fast (~25 ms).
 
 ### Options
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--interval MS` | `500` | Sample interval for powermetrics; at least `100` ms |
+| `--backend NAME` | `auto` | GPU backend: `auto`, `apple`, or `nvidia` |
+| `--gpu ID` | *(all)* | NVIDIA GPU index, UUID, PCI bus ID, or comma-separated list (default: busiest GPU visible to `nvidia-smi`) |
+| `--interval MS` | `500` | GPU sample interval; at least `100` ms |
 | `--root NOTE` | `A2` | Root of the minor pentatonic (e.g. `C3`) |
 | `--octaves N` | `2.0` | Positive scale span in octaves |
 | `--volume V` | `0.25` | Peak volume in `(0, 1]` |
@@ -86,7 +100,7 @@ are closed on startup and shutdown failures.
 
 ## How it works
 
-1. Background thread samples GPU HW active residency via `powermetrics`
+1. Background thread polls GPU utilization via `powermetrics` (Apple Silicon) or `nvidia-smi` (NVIDIA; takes the highest utilization across visible GPUs unless `--gpu` is set)
 2. The usage signal is exponentially eased (`--smooth`), then mapped onto a
    minor pentatonic spanning `--octaves` from `--root`, so jumps in GPU load
    glide through the scale up *and* down
@@ -96,4 +110,4 @@ are closed on startup and shutdown failures.
 
 ## Roadmap
 
-- Multi-GPU backend support (NVIDIA, AMD, Intel, and pluggable samplers alongside Apple Silicon `powermetrics`)
+- Additional GPU backends (AMD, Intel) alongside Apple Silicon (`powermetrics`) and NVIDIA (`nvidia-smi`)

@@ -1,10 +1,10 @@
 [project]
 name = "watt-a-beat"
-version = "0.2.0"
+version = "0.3.0"
 description = "Hum a musical drone and procedural beat driven by GPU usage"
 readme = "README.md"
 requires-python = ">=3.12"
-keywords = ["gpu", "audio", "synth", "drone", "music", "cli", "apple-silicon"]
+keywords = ["gpu", "audio", "synth", "drone", "music", "cli", "apple-silicon", "nvidia"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from tempfile import TemporaryFile
 from unittest.mock import MagicMock, patch
 
@@ -22,6 +23,84 @@ def test_parser_track_and_drums_flags() -> None:
 def test_parser_no_drums() -> None:
     args = build_parser().parse_args(["--no-drums"])
     assert args.drums is False
+
+
+def test_parser_backend_and_gpu_flags() -> None:
+    parser = build_parser()
+    defaults = parser.parse_args([])
+    assert defaults.backend == "auto"
+    assert defaults.gpu is None
+
+    args = parser.parse_args(["--backend", "nvidia", "--gpu", "GPU-example"])
+    assert args.backend == "nvidia"
+    assert args.gpu == "GPU-example"
+
+
+def test_parser_rejects_unknown_backend(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["--backend", "unknown"])
+    assert exc.value.code == 2
+    assert "invalid choice: 'unknown'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("gpu", ["", " \t"])
+def test_main_rejects_blank_gpu(gpu: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with patch("watt_a_beat.cli.GPUSampler") as sampler:
+        assert main(["--backend", "nvidia", "--gpu", gpu]) == 2
+    sampler.assert_not_called()
+    assert "--gpu must be a non-empty GPU identifier" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("backend", ["apple", "auto"])
+def test_main_rejects_gpu_for_apple(
+    backend: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with (
+        patch("watt_a_beat.gpu.sys.platform", "darwin"),
+        patch("watt_a_beat.gpu.shutil.which") as which,
+        patch("watt_a_beat.cli.choose_track") as choose_track,
+    ):
+        assert main(["--backend", backend, "--gpu", "0"]) == 2
+    which.assert_not_called()
+    choose_track.assert_not_called()
+    assert "GPU selection is not supported by Apple Silicon" in capsys.readouterr().err
+
+
+def test_main_rejects_unknown_track_before_backend_detection(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with (
+        patch("watt_a_beat.gpu.sys.platform", "linux"),
+        patch("watt_a_beat.gpu.shutil.which", return_value=None),
+    ):
+        assert main(["--track", "bogus", "--no-drums"]) == 2
+    assert "Unknown track" in capsys.readouterr().err
+
+
+def test_main_reports_no_detected_backend(capsys: pytest.CaptureFixture[str]) -> None:
+    with (
+        patch("watt_a_beat.gpu.sys.platform", "linux"),
+        patch("watt_a_beat.gpu.shutil.which", return_value=None),
+        patch("watt_a_beat.cli.DroneSynth") as synth,
+    ):
+        assert main(["--track", "hum", "--no-drums"]) == 1
+    synth.assert_not_called()
+    assert "No GPU backend detected" in capsys.readouterr().err
+
+
+def test_main_reports_detected_nvidia_startup_error(capsys: pytest.CaptureFixture[str]) -> None:
+    result = subprocess.CompletedProcess(["nvidia-smi"], 6, "No devices were found\n", "")
+    with (
+        patch("watt_a_beat.gpu.sys.platform", "linux"),
+        patch("watt_a_beat.gpu.shutil.which", return_value="/bin/nvidia-smi"),
+        patch("watt_a_beat.gpu.subprocess.run", return_value=result),
+        patch("watt_a_beat.cli.DroneSynth") as synth,
+    ):
+        assert main(["--track", "hum", "--no-drums", "--gpu", "99"]) == 1
+    synth.return_value.start.assert_not_called()
+    output = capsys.readouterr()
+    assert "sampling NVIDIA GPU via nvidia-smi" in output.out
+    assert "no NVIDIA GPU devices for --gpu '99'" in output.err
 
 
 def test_choose_track_explicit() -> None:
@@ -55,24 +134,30 @@ def test_main_rejects_negative_smooth() -> None:
     assert main(["--smooth", "-1", "--track", "hum", "--no-drums"]) == 2
 
 
-def test_main_runs_until_interrupt() -> None:
+def test_main_runs_until_interrupt(capsys: pytest.CaptureFixture[str]) -> None:
     fake_sampler = MagicMock()
     fake_sampler.usage = 12.5
     fake_sampler.error = None
+    fake_sampler.backend_description = "NVIDIA GPU via nvidia-smi"
     fake_synth = MagicMock()
     fake_synth.drum_bpm = 96.0
     fake_synth.current_usage = 12.5
 
     with (
-        patch("watt_a_beat.cli.GPUSampler", return_value=fake_sampler),
+        patch("watt_a_beat.cli.GPUSampler", return_value=fake_sampler) as sampler,
         patch("watt_a_beat.cli.DroneSynth", return_value=fake_synth),
         patch("watt_a_beat.cli.time.sleep", side_effect=KeyboardInterrupt),
     ):
         code = main(
-            ["--track", "warm", "--drums", "--glide", "0", "--smooth", "0"]
+            [
+                "--track", "warm", "--drums", "--glide", "0", "--smooth", "0",
+                "--backend", "nvidia", "--gpu", " GPU-example ", "--interval", "250",
+            ]
         )
 
     assert code == 0
+    sampler.assert_called_once_with(interval_ms=250, backend="nvidia", gpu="GPU-example")
+    assert "sampling NVIDIA GPU via nvidia-smi" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -101,7 +186,7 @@ def test_main_rejects_invalid_numeric_values(option: str, value: str) -> None:
 def test_startup_failure_cleans_up(
     stage: str, failure: BaseException, code: int
 ) -> None:
-    sampler = GPUSampler()
+    sampler = GPUSampler(backend="apple")
     synth = DroneSynth(drums=False)
     with TemporaryFile() as resource:
         stream = MagicMock()
@@ -126,7 +211,7 @@ def test_startup_failure_cleans_up(
 
 
 def test_audio_stop_failure_still_stops_sampler() -> None:
-    sampler = GPUSampler()
+    sampler = GPUSampler(backend="apple")
     synth = DroneSynth(drums=False)
     with TemporaryFile() as resource:
         stream = MagicMock()

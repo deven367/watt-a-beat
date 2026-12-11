@@ -1,10 +1,15 @@
-"""Apple Silicon GPU usage sampling via powermetrics."""
+"""GPU usage sampling backends and background polling."""
 
 from __future__ import annotations
 
+import math
 import re
+import shutil
 import subprocess
+import sys
 import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from watt_a_beat.spec import SPEC
@@ -67,6 +72,8 @@ def sample_once(
         raise GPUSampleError(
             "powermetrics not found. This tool requires macOS."
         ) from exc
+    except OSError as exc:
+        raise GPUSampleError(f"Could not run powermetrics: {exc}") from exc
     except subprocess.TimeoutExpired as exc:
         raise GPUSampleError("powermetrics timed out.") from exc
 
@@ -85,16 +92,129 @@ def sample_once(
     return parse_powermetrics_output(combined)
 
 
+def parse_nvidia_smi_output(text: str) -> float:
+    """Return the highest usable utilization reading across visible GPUs."""
+    values = []
+    for line in text.splitlines():
+        try:
+            value = float(line.strip())
+        except ValueError:
+            continue
+        if math.isfinite(value):
+            values.append(value)
+    if not values:
+        raw = " ".join(text.split())
+        detail = f": {raw}" if raw else ""
+        raise GPUSampleError(
+            f"No valid GPU utilization values in nvidia-smi output{detail} "
+            "(MIG or unsupported GPU telemetry?)."
+        )
+    return _clamp(max(values))
+
+
+def sample_nvidia_smi(
+    gpu: str | None = None,
+    timeout: float = 5.0,
+) -> float:
+    """Query one NVIDIA GPU or all visible NVIDIA GPUs for utilization."""
+    cmd = ["nvidia-smi"]
+    if gpu is not None:
+        cmd.append(f"--id={gpu}")
+    cmd.extend(["--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"])
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise GPUSampleError(
+            "nvidia-smi not found. Check that the NVIDIA driver is installed "
+            "and nvidia-smi is on PATH."
+        ) from exc
+    except OSError as exc:
+        raise GPUSampleError(f"Could not run nvidia-smi: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GPUSampleError("nvidia-smi timed out.") from exc
+
+    if result.returncode != 0:
+        combined = " ".join(((result.stdout or "") + " " + (result.stderr or "")).split())
+        if "no devices were found" in combined.lower():
+            selection = f" for --gpu {gpu!r}" if gpu is not None else ""
+            raise GPUSampleError(f"nvidia-smi found no NVIDIA GPU devices{selection}.")
+        raise GPUSampleError(f"nvidia-smi failed (exit {result.returncode}): {combined}")
+
+    return parse_nvidia_smi_output(result.stdout)
+
+
+@dataclass(frozen=True)
+class GPUBackend:
+    """Sampling function and capabilities for a GPU tool."""
+
+    description: str
+    supports_gpu_select: bool
+    sample: Callable[[int, str | None], float]
+
+
+# Lambdas late-bind module globals so tests can patch sample_once/sample_nvidia_smi.
+_BACKENDS = {
+    "apple": GPUBackend(
+        "Apple Silicon GPU via powermetrics",
+        supports_gpu_select=False,
+        sample=lambda interval_ms, _gpu: sample_once(interval_ms),
+    ),
+    "nvidia": GPUBackend(
+        "NVIDIA GPU via nvidia-smi",
+        supports_gpu_select=True,
+        sample=lambda _interval_ms, gpu: sample_nvidia_smi(gpu=gpu),
+    ),
+}
+BACKEND_NAMES = ("auto", *_BACKENDS)
+
+
+def resolve_backend(backend: str = "auto") -> GPUBackend:
+    """Resolve the requested backend or detect one from the host."""
+    if backend == "auto":
+        if sys.platform == "darwin":
+            return _BACKENDS["apple"]
+        if shutil.which("nvidia-smi"):
+            return _BACKENDS["nvidia"]
+        raise GPUSampleError(
+            "No GPU backend detected. Supported backends are --backend apple "
+            "on macOS and --backend nvidia via nvidia-smi."
+        )
+    try:
+        return _BACKENDS[backend]
+    except KeyError:
+        raise ValueError(f"Unknown GPU backend {backend!r}.") from None
+
+
 @dataclass
 class GPUSampler:
     """Background poller that keeps the latest GPU usage percent."""
 
     interval_ms: int = _DEFAULT_INTERVAL_MS
+    backend: str = "auto"
+    gpu: str | None = None
+    _backend: GPUBackend = field(init=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False)
     _usage: float = field(default=0.0, init=False)
     _error: str | None = field(default=None, init=False)
     _stop: threading.Event = field(default_factory=threading.Event, init=False)
     _thread: threading.Thread | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        self._backend = resolve_backend(self.backend)
+        if self.gpu is not None and not self._backend.supports_gpu_select:
+            raise ValueError(
+                f"GPU selection is not supported by {self._backend.description}."
+            )
+
+    @property
+    def backend_description(self) -> str:
+        return self._backend.description
 
     @property
     def usage(self) -> float:
@@ -109,8 +229,8 @@ class GPUSampler:
     def start(self) -> None:
         if self._thread is not None:
             return
-        # Fail fast on first sample so callers get a clear sudo message.
-        usage = sample_once(self.interval_ms)
+        # Surface backend errors before starting the worker.
+        usage = self._backend.sample(self.interval_ms, self.gpu)
         with self._lock:
             self._usage = usage
             self._error = None
@@ -127,20 +247,22 @@ class GPUSampler:
             self._thread = None
 
     def _run(self) -> None:
+        interval_s = self.interval_ms / 1000.0
         while not self._stop.is_set():
+            started = time.monotonic()
             try:
-                usage = sample_once(self.interval_ms)
-                with self._lock:
-                    self._usage = usage
-                    self._error = None
-            except GPUSampleError as exc:
-                with self._lock:
-                    self._error = str(exc)
-                # Brief pause before retry so we don't spin on hard failures.
-                self._stop.wait(1.0)
+                usage = self._backend.sample(self.interval_ms, self.gpu)
             except Exception as exc:  # noqa: BLE001 — keep drone alive
                 with self._lock:
-                    self._error = f"Unexpected sampler error: {exc}"
+                    self._error = (
+                        str(exc) if isinstance(exc, GPUSampleError)
+                        else f"Unexpected sampler error: {exc}"
+                    )
                 self._stop.wait(1.0)
-            # sample_once already blocks for ~interval_ms; tiny yield only.
-            self._stop.wait(0.01)
+                continue
+
+            with self._lock:
+                self._usage = usage
+                self._error = None
+            delay = max(0.01, interval_s - (time.monotonic() - started))
+            self._stop.wait(delay)

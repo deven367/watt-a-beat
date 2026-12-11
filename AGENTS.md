@@ -6,17 +6,17 @@ Project guidance for AI agents working on **watt-a-beat**.
 
 ## Project
 
-Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU usage.
+Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Silicon and NVIDIA).
 
 - Package: `watt_a_beat/`; console script `watt-a-beat` → `watt_a_beat.cli:entry` (raises `SystemExit` so exit codes work)
 - Invoke via `uv run watt-a-beat` or `python -m watt_a_beat`. **No top-level `main.py`** — it was removed on purpose; do not reintroduce it
-- Target: currently macOS on Apple Silicon (via `powermetrics`, since there is no `nvidia-smi`). Planned roadmap: pluggable GPU backends for NVIDIA, AMD, Intel, etc.
+- Targets: macOS on Apple Silicon (via `powermetrics`) and NVIDIA GPUs on Linux/Windows (via `nvidia-smi`, no root required). Planned roadmap: additional pluggable GPU backends for AMD, Intel, etc.
 - Sound: minor pentatonic (root `A2`, default span 2 octaves), portamento glide (~120 ms), volume soft-linked to usage with a floor
 
 ## File map
 
 - `spec.json` and `spec.py` — shared musical defaults, track presets, and drum patterns. The Python loader reads the package resource. Update the copy embedded in `docs/index.html` when the spec changes. A parity test checks both copies.
-- `gpu.py` — `GPUSampler`: background thread polls `powermetrics --samplers gpu_power` every `--interval` ms; latest usage (0–100) kept under a lock
+- `gpu.py` — pluggable `GPUBackend` registry (`apple` via `powermetrics`, `nvidia` via `nvidia-smi`), `resolve_backend` (`auto` picks `apple` on macOS, `nvidia` if `nvidia-smi` is on `PATH`), and `GPUSampler` background poller with interval pacing under a lock
 - `audio.py` — `UsageMapper` (usage → scale frequency) and `DroneSynth` (streaming callback: portamento, usage-linked volume, usage smoothing, drum mix); renderers for the 5 timbres
 - `tracks.py` — frozen `TrackPreset` registry: `hum`, `warm`, `buzz`, `pulse`, `glass`
 - `drums.py` — `DrumMachine`: synthesized kick/snare/hat, 16-step patterns, BPM ~72–148 from usage, denser hits when busy
@@ -30,14 +30,16 @@ Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU u
 - Sampler runs on a background thread; the callback only reads the latest state under the synth's lock
 - Audio streams close on failed starts and failed stops; CLI cleanup covers sampler and synth during startup interrupts and shutdown errors.
 - The `warm` timbre keeps independent primary and detuned oscillator phases across buffers, including pitch changes.
-- `import sounddevice` in `audio.py` is at module level, so **tests also need PortAudio** (macOS/Windows only — why CI uses `macos-latest`)
+- `import sounddevice` in `audio.py` is at module level, so **tests also need PortAudio** (bundled on macOS/Windows; system PortAudio package required on Linux — CI uses `macos-latest`)
 - Drum hits are scheduled by step boundary, not per sample; one-shots carry tails across buffers, mixing carried voices before queueing new hits.
 - Usage smoothing: `DroneSynth` eases `_usage` toward `_target_usage` each buffer (`--smooth` ms, default 500, `0` = passthrough); the first sample snaps (no artificial attack). With `scale` passed in, the pitch target derives from the *smoothed* usage; the `set_usage` hz argument is only a fallback when `scale` is `None`. The status line shows `synth.current_usage` (what is heard), not `sampler.usage`
 
 ## GPU sampling
 
-- `powermetrics` must run as root; without sudo it prints `powermetrics must be invoked as the superuser`. Surface a clear `sudo uv run watt-a-beat` message on failure
-- Parse `GPU HW active residency: X.XX%` first; fall back to `100 - GPU idle residency`
+- `resolve_backend("auto")` selects `apple` when `sys.platform == "darwin"`, else `nvidia` if `shutil.which("nvidia-smi")` succeeds, else raises `GPUSampleError`
+- `apple` (`powermetrics`): must run as root; without sudo it prints `powermetrics must be invoked as the superuser`. Surface a clear `sudo uv run watt-a-beat` message on failure. Parse `GPU HW active residency: X.XX%` first; fall back to `100 - GPU idle residency`
+- `nvidia` (`nvidia-smi`): no root required; queries `nvidia-smi [--id=<gpu>] --query-gpu=utilization.gpu --format=csv,noheader,nounits`, skips unavailable entries (`[N/A]` / `[Not Supported]`), and takes `max` across visible GPUs. Multi-line stderr/stdout errors are whitespace-flattened so the `\r` status line never wraps
+- `GPUSampler._run()` uniformly paces iterations via `self._stop.wait(max(0.01, interval_s - elapsed))`, which yields `0.01` s after blocking `powermetrics` calls and paces instant `nvidia-smi` queries to `--interval` while waking immediately on `stop()`
 - Sampler shutdown retains and joins its worker until the in-flight sample finishes or reaches its bounded subprocess timeout; restarting clears the stop event before launching a new worker.
 
 ## Conventions
@@ -60,4 +62,4 @@ Python CLI that hums a continuous musical drone pitched from Apple Silicon GPU u
 
 - Bump `version` in `pyproject.toml`, `__version__` in `watt_a_beat/__init__.py`, and the tag together: `vX.Y.Z` — minor for features, patch for fixes — tagging the current `main`
 - Create with `gh release create vX.Y.Z --title "watt-a-beat vX.Y.Z" --notes-file <notes>`; write notes by hand (features, requirements, install & run) rather than `--generate-notes` (publishing the release triggers `.github/workflows/publish.yml`)
-- Latest: `v0.2.0` (2026-12-09) — renamed to `watt-a-beat`, landing page + favicon (`docs/`), PyPI Trusted Publishing workflow
+- Latest: `v0.3.0` (2026-12-10) — pluggable GPU backends + NVIDIA GPU support via `nvidia-smi` (`--backend`, `--gpu`), unified sampler pacing, updated docs & parity tests
