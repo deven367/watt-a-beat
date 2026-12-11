@@ -142,6 +142,8 @@ def test_main_runs_until_interrupt(capsys: pytest.CaptureFixture[str]) -> None:
     fake_synth = MagicMock()
     fake_synth.drum_bpm = 96.0
     fake_synth.current_usage = 12.5
+    fake_synth.track_id = "warm"
+    fake_synth.drums_enabled = True
 
     with (
         patch("watt_a_beat.cli.GPUSampler", return_value=fake_sampler) as sampler,
@@ -231,3 +233,52 @@ def test_audio_stop_failure_still_stops_sampler() -> None:
                 assert sampler._thread is None
             finally:
                 sampler.stop()
+
+
+def test_main_gui_runs_widget_and_cleans_up(capsys: pytest.CaptureFixture[str]) -> None:
+    fake_sampler = MagicMock()
+    fake_sampler.usage = 25.0
+    fake_sampler.error = None
+    fake_sampler.backend_description = "macOS GPU via ioreg"
+    fake_synth = MagicMock()
+    fake_synth.drum_bpm = 91.0
+    fake_synth.current_usage = 25.0
+    fake_synth.track_id = "hum"
+    fake_synth.drums_enabled = True
+
+    def fake_run_gui(*, synth, mapper, sampler, on_tick) -> None:
+        assert synth is fake_synth
+        assert sampler is fake_sampler
+        on_tick()
+
+    with (
+        patch("watt_a_beat.cli.GPUSampler", return_value=fake_sampler),
+        patch("watt_a_beat.cli.DroneSynth", return_value=fake_synth),
+        patch("watt_a_beat.cli.run_gui", side_effect=fake_run_gui) as launcher,
+    ):
+        code = main(["--track", "hum", "--drums", "--gui"])
+
+    assert code == 0
+    launcher.assert_called_once()
+    fake_synth.set_usage.assert_called_once()
+    fake_synth.stop.assert_called_once_with()
+    fake_sampler.stop.assert_called_once_with()
+    assert "close the widget" in capsys.readouterr().out
+
+
+def test_main_gui_startup_error_cleans_up(capsys: pytest.CaptureFixture[str]) -> None:
+    fake_sampler = MagicMock()
+    fake_sampler.backend_description = "macOS GPU via ioreg"
+    fake_synth = MagicMock()
+
+    with (
+        patch("watt_a_beat.cli.GPUSampler", return_value=fake_sampler),
+        patch("watt_a_beat.cli.DroneSynth", return_value=fake_synth),
+        patch("watt_a_beat.cli.run_gui", side_effect=RuntimeError("no display")),
+    ):
+        code = main(["--track", "hum", "--no-drums", "--gui"])
+
+    assert code == 1
+    fake_synth.stop.assert_called_once_with()
+    fake_sampler.stop.assert_called_once_with()
+    assert "no display" in capsys.readouterr().err

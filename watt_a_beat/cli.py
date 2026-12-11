@@ -13,6 +13,7 @@ from questionary import Style
 from watt_a_beat import __version__
 from watt_a_beat.audio import DroneSynth, UsageMapper, parse_note
 from watt_a_beat.gpu import BACKEND_NAMES, GPUSampleError, GPUSampler
+from watt_a_beat.gui import run_gui
 from watt_a_beat.spec import SPEC
 from watt_a_beat.tracks import (
     DEFAULT_TRACK,
@@ -123,6 +124,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="drum mix level 0–1 (default: %(default)s)",
     )
     parser.add_argument(
+        "--gui",
+        action="store_true",
+        default=False,
+        help="launch the floating Winamp-style desktop widget (tkinter)",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -174,6 +181,28 @@ def choose_drums(explicit: bool | None) -> bool:
     if answer is None:
         raise KeyboardInterrupt
     return bool(answer)
+
+
+def _update_status(
+    sampler: GPUSampler, synth: DroneSynth, mapper: UsageMapper
+) -> None:
+    raw_usage = sampler.usage
+    err = sampler.error
+    # Feed in the raw sample; the status line shows what is heard.
+    synth.set_usage(raw_usage, mapper.target_hz(raw_usage))
+    heard = synth.current_usage
+    _, note, hz = mapper.describe(heard)
+    active_track = synth.track_id
+    if synth.drums_enabled:
+        status = (
+            f"\r[{active_track}] GPU {heard:5.1f}% → {note} "
+            f"({hz:6.1f} Hz)  drums {synth.drum_bpm:5.1f} BPM"
+        )
+    else:
+        status = f"\r[{active_track}] GPU {heard:5.1f}% → {note} ({hz:6.1f} Hz)"
+    if err:
+        status += f"  [{err}]"
+    print(status, end="", flush=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -255,27 +284,24 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
         running = True
-        print("Humming — Ctrl+C to stop.")
-        while True:
-            raw_usage = sampler.usage
-            err = sampler.error
-            # Feed in the raw sample; the status line shows what is heard.
-            synth.set_usage(raw_usage, mapper.target_hz(raw_usage))
-            heard = synth.current_usage
-            _, note, hz = mapper.describe(heard)
-            if drums_on:
-                status = (
-                    f"\r[{preset.id}] GPU {heard:5.1f}% → {note} "
-                    f"({hz:6.1f} Hz)  drums {synth.drum_bpm:5.1f} BPM"
+        if args.gui:
+            print("Humming — close the widget or press Ctrl+C to stop.")
+            try:
+                run_gui(
+                    synth=synth,
+                    mapper=mapper,
+                    sampler=sampler,
+                    on_tick=lambda: _update_status(sampler, synth, mapper),
                 )
-            else:
-                status = (
-                    f"\r[{preset.id}] GPU {heard:5.1f}% → {note} ({hz:6.1f} Hz)"
-                )
-            if err:
-                status += f"  [{err}]"
-            print(status, end="", flush=True)
-            time.sleep(0.1)
+            except RuntimeError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+            print("\nStopping…")
+        else:
+            print("Humming — Ctrl+C to stop.")
+            while True:
+                _update_status(sampler, synth, mapper)
+                time.sleep(0.1)
     except KeyboardInterrupt:
         if not running:
             print("\nCancelled.", file=sys.stderr)

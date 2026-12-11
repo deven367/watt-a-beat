@@ -39,6 +39,8 @@ Auto-detect selects `apple` (`ioreg`) on macOS and `nvidia` wherever `nvidia-smi
 
 ```bash
 uv run watt-a-beat
+# launch as a frameless always-on-top floating Winamp widget (no browser, zero extra deps):
+uv run watt-a-beat --gui
 # or target a specific NVIDIA GPU (index, UUID, PCI bus ID, or comma-separated list):
 uv run watt-a-beat --gpu 0
 # or use Apple Silicon powermetrics HW active residency (requires sudo):
@@ -68,6 +70,7 @@ uv run python -m watt_a_beat
 | `--track NAME` | *(dropdown)* | Timbre: `hum`, `warm`, `buzz`, `pulse`, `glass` |
 | `--drums` / `--no-drums` | *(ask / on)* | Procedural kick/snare/hats under the drone |
 | `--drum-level V` | `0.55` | Drum mix level `0–1` |
+| `--gui` | *(off)* | Launch the frameless always-on-top Winamp-style floating widget (`tkinter`, with `BARS`/`SCOPE`, live controls, and WindowShade mini-bar collapse) |
 
 Numeric options must be finite. Invalid values exit with code `2` before GPU
 sampling or audio startup.

@@ -17,12 +17,13 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 
 - `spec.json` and `spec.py` — shared musical defaults, track presets, and drum patterns. The Python loader reads the package resource. Update the copy embedded in `docs/index.html` when the spec changes. A parity test checks both copies.
 - `gpu.py` — pluggable `GPUBackend` registry (`apple` via rootless `ioreg`, `powermetrics` via `powermetrics`, `nvidia` via `nvidia-smi`), `resolve_backend` (`auto` picks `apple` on macOS, `nvidia` if `nvidia-smi` is on `PATH`), and `GPUSampler` background poller with interval pacing under a lock
-- `audio.py` — `UsageMapper` (usage → scale frequency) and `DroneSynth` (streaming callback: portamento, usage-linked volume, usage smoothing, drum mix); renderers for the 5 timbres
+- `audio.py` — `UsageMapper` (usage → scale frequency) and `DroneSynth` (streaming callback: portamento, usage-linked volume, usage smoothing, drum mix, live mute/volume/drum-level controls, and thread-safe `visual_snapshot` FFT/scope readout); renderers for the 5 timbres
+- `gui.py` — zero-dependency frameless always-on-top `tkinter` Winamp Classic Deck widget (`WinampWidget`, `run_gui`) with real-time 20-band peak-hold FFT `BARS` + `SCOPE` oscilloscope, live track/drums/mute/volume/drum-level controls, and collapsible WindowShade mini-bar (no HTTP server or browser)
 - `tracks.py` — frozen `TrackPreset` registry: `hum`, `warm`, `buzz`, `pulse`, `glass`
 - `drums.py` — `DrumMachine`: synthesized kick/snare/hat, 16-step patterns, BPM ~72–148 from usage, denser hits when busy
 - `cli.py` — argparse flags, `questionary` prompts (track dropdown, drums confirm; both skipped when non-TTY or explicit flag → defaults `hum` + drums on), main loop, status line (usage %, note, Hz, drum BPM)
 - `docs/` — static landing page (`index.html`) and SVG favicon (`favicon.svg`), GitHub Pages ready
-- `tests/` — `test_gpu.py`, `test_audio.py`, `test_drums.py`, `test_tracks.py`, `test_cli.py`, `test_docs.py`
+- `tests/` — `test_gpu.py`, `test_audio.py`, `test_drums.py`, `test_tracks.py`, `test_cli.py`, `test_gui.py`, `test_docs.py`
 
 ## Invariants
 
@@ -63,4 +64,4 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 
 - Bump `version` in `pyproject.toml`, `__version__` in `watt_a_beat/__init__.py`, and the tag together: `vX.Y.Z` — minor for features, patch for fixes — tagging the current `main`
 - Create with `gh release create vX.Y.Z --title "watt-a-beat vX.Y.Z" --notes-file <notes>`; write notes by hand (features, requirements, install & run) rather than `--generate-notes` (publishing the release triggers `.github/workflows/publish.yml`)
-- Latest: `v0.4.0` (2026-12-10) — rootless macOS GPU sampling via `ioreg` (default `apple` backend, no `sudo`), opt-in `--backend powermetrics`
+- Latest: `v0.5.0` (2026-12-10) — zero-dependency frameless always-on-top `tkinter` Winamp Classic Deck floating widget (`--gui`) with live `BARS`/`SCOPE`, synth controls, and WindowShade mini-bar

@@ -176,6 +176,10 @@ class DroneSynth:
     _primed: bool = field(default=False, init=False)
     _track_id: str = field(init=False)
     _drums: DrumMachine = field(init=False)
+    _muted: bool = field(default=False, init=False)
+    _last_block: np.ndarray = field(
+        default_factory=lambda: np.zeros(1024, dtype=np.float32), init=False, repr=False
+    )
     _stream: sd.OutputStream | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
@@ -196,7 +200,24 @@ class DroneSynth:
 
     def set_drums(self, enabled: bool) -> None:
         with self._lock:
-            self._drums.enabled = enabled
+            self._drums.enabled = bool(enabled)
+
+    def set_volume(self, volume: float) -> None:
+        if not math.isfinite(volume) or not 0.0 < volume <= 1.0:
+            raise ValueError("volume must be finite and in (0, 1]")
+        with self._lock:
+            self.volume = float(volume)
+
+    def set_drum_level(self, level: float) -> None:
+        if not math.isfinite(level) or not 0.0 <= level <= 1.0:
+            raise ValueError("drum_level must be finite and in [0, 1]")
+        with self._lock:
+            self.drum_level = float(level)
+            self._drums.level = float(level)
+
+    def set_muted(self, muted: bool) -> None:
+        with self._lock:
+            self._muted = bool(muted)
 
     @property
     def track_id(self) -> str:
@@ -212,6 +233,77 @@ class DroneSynth:
     def drum_bpm(self) -> float:
         with self._lock:
             return self._drums.bpm
+
+    @property
+    def current_volume(self) -> float:
+        with self._lock:
+            return self.volume
+
+    @property
+    def current_drum_level(self) -> float:
+        with self._lock:
+            return self._drums.level
+
+    @property
+    def muted(self) -> bool:
+        with self._lock:
+            return self._muted
+
+    def visual_snapshot(
+        self, bands: int = 20, scope_points: int = 128
+    ) -> dict[str, object]:
+        """Return a thread-safe audio + synth snapshot for visualizers."""
+        with self._lock:
+            block = self._last_block
+            usage = self._usage
+            hz = self._current_hz
+            track_id = self._track_id
+            drums_on = self._drums.enabled
+            bpm = self._drums.bpm
+            volume = self.volume
+            drum_level = self._drums.level
+            muted = self._muted
+
+        n = block.size
+        if n == 0:
+            scope = [0.0] * scope_points
+            spectrum = [0.0] * bands
+            rms = 0.0
+        else:
+            idx = np.linspace(0, n - 1, scope_points, dtype=np.intp)
+            scope = [round(float(v), 4) for v in block[idx]]
+            rms = float(min(1.0, math.sqrt(float(np.mean(block * block))) * 2.2))
+
+            window = np.hanning(n)
+            mag = np.abs(np.fft.rfft(block * window)) * (2.0 / max(1, n))
+            freqs = np.fft.rfftfreq(n, d=1.0 / self.sample_rate)
+            edges = np.geomspace(50.0, min(10000.0, self.sample_rate / 2.0), bands + 1)
+            spectrum = []
+            for i in range(bands):
+                lo, hi = edges[i], edges[i + 1]
+                mask = (freqs >= lo) & (freqs < hi)
+                if np.any(mask):
+                    val = float(np.max(mag[mask]))
+                else:
+                    nearest = int(np.argmin(np.abs(freqs - 0.5 * (lo + hi))))
+                    val = float(mag[nearest])
+                # Log-compress so both fundamental drone and harmonics read clearly.
+                level = min(1.0, math.log1p(val * 18.0) / math.log1p(9.0))
+                spectrum.append(round(level, 3))
+
+        return {
+            "usage": round(usage, 2),
+            "hz": round(hz, 2),
+            "track": track_id,
+            "drums": drums_on,
+            "bpm": round(bpm, 2),
+            "volume": round(volume, 3),
+            "drum_level": round(drum_level, 3),
+            "muted": muted,
+            "rms": round(rms, 3),
+            "bands": spectrum,
+            "scope": scope,
+        }
 
     def set_usage(self, usage_pct: float, target_hz: float) -> None:
         with self._lock:
@@ -281,6 +373,8 @@ class DroneSynth:
             track_id = self._track_id
             drums = self._drums
             scale = self._scale
+            volume = self.volume
+            muted = self._muted
 
         # Ease the usage signal toward the latest sample so pitch, volume,
         # and drums all ramp up *and* down instead of stepping.
@@ -308,7 +402,7 @@ class DroneSynth:
         alpha = 1.0 - math.exp(-dt / tau)
         decay = 1.0 - alpha
 
-        amp = self.volume * (
+        amp = volume * (
             self.volume_floor + (1.0 - self.volume_floor) * (usage / 100.0)
         )
 
@@ -327,7 +421,12 @@ class DroneSynth:
         drone = np.tanh(wave * 1.2) * amp
         drum = drums.render(frames, usage)
         mixed = np.tanh(drone + drum).astype(np.float32)
-        outdata[:, 0] = mixed
+        if muted:
+            outdata[:, 0] = 0.0
+            last_block = np.zeros_like(mixed)
+        else:
+            outdata[:, 0] = mixed
+            last_block = mixed
 
         with self._lock:
             self._usage = usage
@@ -337,3 +436,4 @@ class DroneSynth:
                 (warm_phase + phase_steps[-1] * _DETUNE_RATIO) % (2.0 * math.pi)
             )
             self._sample_index = sample_index + frames
+            self._last_block = last_block

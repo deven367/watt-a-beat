@@ -212,3 +212,33 @@ def test_stop_failure_still_closes_stream() -> None:
             with pytest.raises(RuntimeError):
                 synth.stop()
         assert resource.closed
+
+
+def test_synth_live_controls_mute_and_visual_snapshot() -> None:
+    synth = DroneSynth(track="hum", drums=True, smooth_ms=0)
+    synth.set_usage(60.0, 220.0)
+    synth.set_volume(0.5)
+    synth.set_drum_level(0.4)
+    assert synth.current_volume == pytest.approx(0.5)
+    assert synth.current_drum_level == pytest.approx(0.4)
+
+    out = np.zeros((1024, 1), dtype=np.float32)
+    synth._callback(out, 1024, None, None)
+    snap = synth.visual_snapshot()
+    assert snap["rms"] > 0.0
+    assert len(snap["bands"]) == 20
+    assert len(snap["scope"]) == 128
+    assert max(snap["bands"]) > 0.0
+
+    synth.set_muted(True)
+    assert synth.muted is True
+    synth._callback(out, 1024, None, None)
+    assert np.all(out == 0.0)
+    muted_snap = synth.visual_snapshot()
+    assert muted_snap["muted"] is True
+    assert muted_snap["rms"] == 0.0
+
+    with pytest.raises(ValueError, match="volume"):
+        synth.set_volume(0.0)
+    with pytest.raises(ValueError, match="drum_level"):
+        synth.set_drum_level(1.5)
