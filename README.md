@@ -7,7 +7,7 @@ portamento glide so it feels like humming rather than jumping.
 
 ## Requirements
 
-- **Apple Silicon (macOS):** `powermetrics` (requires `sudo`)
+- **macOS (Apple Silicon / Intel):** `ioreg` (built-in, no `sudo`); optional `--backend powermetrics` uses `powermetrics` (requires `sudo`)
 - **NVIDIA (Linux / Windows):** NVIDIA driver with `nvidia-smi` on `PATH` (no `sudo`; on Linux, install system PortAudio such as `portaudio` / `libportaudio2`)
 - Python 3.12+
 
@@ -35,20 +35,14 @@ uv run pytest
 
 ## Run
 
-Auto-detect selects `apple` on macOS and `nvidia` wherever `nvidia-smi` is on `PATH`.
-
-On NVIDIA GPUs (no root required):
+Auto-detect selects `apple` (`ioreg`) on macOS and `nvidia` wherever `nvidia-smi` is on `PATH` — neither requires `sudo`:
 
 ```bash
 uv run watt-a-beat
-# or target a specific GPU (index, UUID, PCI bus ID, or comma-separated list):
+# or target a specific NVIDIA GPU (index, UUID, PCI bus ID, or comma-separated list):
 uv run watt-a-beat --gpu 0
-```
-
-On Apple Silicon (`powermetrics` must run as root):
-
-```bash
-sudo uv run watt-a-beat
+# or use Apple Silicon powermetrics HW active residency (requires sudo):
+sudo uv run watt-a-beat --backend powermetrics
 ```
 
 Or as a module:
@@ -63,7 +57,7 @@ uv run python -m watt_a_beat
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--backend NAME` | `auto` | GPU backend: `auto`, `apple`, or `nvidia` |
+| `--backend NAME` | `auto` | GPU backend: `auto`, `apple` (`ioreg`), `powermetrics`, or `nvidia` |
 | `--gpu ID` | *(all)* | NVIDIA GPU index, UUID, PCI bus ID, or comma-separated list (default: busiest GPU visible to `nvidia-smi`) |
 | `--interval MS` | `500` | GPU sample interval; at least `100` ms |
 | `--root NOTE` | `A2` | Root of the minor pentatonic (e.g. `C3`) |
@@ -85,7 +79,7 @@ timbre to use. A confirm prompt asks about drums unless `--drums` /
 Example:
 
 ```bash
-sudo uv run watt-a-beat --track warm --drums --drum-level 0.6
+uv run watt-a-beat --track warm --drums --drum-level 0.6
 ```
 
 Status line while running:
@@ -100,7 +94,7 @@ are closed on startup and shutdown failures.
 
 ## How it works
 
-1. Background thread polls GPU utilization via `powermetrics` (Apple Silicon) or `nvidia-smi` (NVIDIA; takes the highest utilization across visible GPUs unless `--gpu` is set)
+1. Background thread polls GPU utilization via `ioreg` on macOS (no `sudo`, reading `IOAccelerator` `PerformanceStatistics`), optional `powermetrics` on Apple Silicon, or `nvidia-smi` on NVIDIA (takes the highest utilization across visible GPUs unless `--gpu` is set)
 2. The usage signal is exponentially eased (`--smooth`), then mapped onto a
    minor pentatonic spanning `--octaves` from `--root`, so jumps in GPU load
    glide through the scale up *and* down

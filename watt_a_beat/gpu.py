@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import plistlib
 import re
 import shutil
 import subprocess
@@ -92,6 +93,64 @@ def sample_once(
     return parse_powermetrics_output(combined)
 
 
+def parse_ioreg_output(data: bytes) -> float:
+    """Parse GPU utilization percent from `ioreg -r -d 1 -c IOAccelerator -a`."""
+    if not data.strip():
+        raise GPUSampleError(
+            "Empty output from ioreg. Could not find an IOAccelerator GPU."
+        )
+    try:
+        parsed = plistlib.loads(data)
+    except (plistlib.InvalidFileException, ValueError, TypeError) as exc:
+        raise GPUSampleError(f"Could not parse ioreg plist output: {exc}") from exc
+
+    entries = parsed if isinstance(parsed, list) else [parsed] if isinstance(parsed, dict) else []
+    values: list[float] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        stats = entry.get("PerformanceStatistics")
+        if not isinstance(stats, dict):
+            continue
+        raw = stats.get("Device Utilization %")
+        if raw is None:
+            raw = stats.get("GPU Activity(%)")
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw):
+            values.append(float(raw))
+
+    if not values:
+        raise GPUSampleError(
+            "Could not find GPU utilization in ioreg IOAccelerator output."
+        )
+    return _clamp(max(values))
+
+
+def sample_ioreg(timeout: float = 5.0) -> float:
+    """Query macOS GPU utilization via ioreg without root privileges."""
+    cmd = ["ioreg", "-r", "-d", "1", "-c", "IOAccelerator", "-a"]
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise GPUSampleError("ioreg not found. This backend requires macOS.") from exc
+    except OSError as exc:
+        raise GPUSampleError(f"Could not run ioreg: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GPUSampleError("ioreg timed out.") from exc
+
+    if result.returncode != 0:
+        stdout = (result.stdout or b"").decode("utf-8", errors="replace")
+        stderr = (result.stderr or b"").decode("utf-8", errors="replace")
+        combined = " ".join((stdout + " " + stderr).split())
+        raise GPUSampleError(f"ioreg failed (exit {result.returncode}): {combined}")
+
+    return parse_ioreg_output(result.stdout or b"")
+
+
 def parse_nvidia_smi_output(text: str) -> float:
     """Return the highest usable utilization reading across visible GPUs."""
     values = []
@@ -158,9 +217,14 @@ class GPUBackend:
     sample: Callable[[int, str | None], float]
 
 
-# Lambdas late-bind module globals so tests can patch sample_once/sample_nvidia_smi.
+# Lambdas late-bind module globals so tests can patch the sample_* functions.
 _BACKENDS = {
     "apple": GPUBackend(
+        "macOS GPU via ioreg",
+        supports_gpu_select=False,
+        sample=lambda _interval_ms, _gpu: sample_ioreg(),
+    ),
+    "powermetrics": GPUBackend(
         "Apple Silicon GPU via powermetrics",
         supports_gpu_select=False,
         sample=lambda interval_ms, _gpu: sample_once(interval_ms),
@@ -183,7 +247,7 @@ def resolve_backend(backend: str = "auto") -> GPUBackend:
             return _BACKENDS["nvidia"]
         raise GPUSampleError(
             "No GPU backend detected. Supported backends are --backend apple "
-            "on macOS and --backend nvidia via nvidia-smi."
+            "(or powermetrics) on macOS and --backend nvidia via nvidia-smi."
         )
     try:
         return _BACKENDS[backend]

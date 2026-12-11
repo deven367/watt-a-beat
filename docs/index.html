@@ -129,7 +129,7 @@
     <p class="tagline">Hum a continuous musical drone whose pitch follows GPU usage.</p>
     <p class="lede">Higher GPU load → higher note on a minor pentatonic scale, with a short portamento glide so it feels like humming rather than jumping.</p>
     <div class="cmd"><code>pip install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
-    <p class="fine">Run <code>watt-a-beat</code> on NVIDIA GPUs (<code>nvidia-smi</code>, no sudo) or <code>sudo watt-a-beat</code> on Apple Silicon (<code>powermetrics</code>). Requires Python 3.12+.</p>
+    <p class="fine">Then run <code>watt-a-beat</code> — no <code>sudo</code> needed on macOS (<code>ioreg</code>) or NVIDIA (<code>nvidia-smi</code>). Optional <code>--backend powermetrics</code> uses Apple Silicon HW residency with <code>sudo</code>. Requires Python 3.12+.</p>
   </header>
 
   <div class="panel" id="panel" role="group" aria-labelledby="audition-h">
@@ -157,13 +157,13 @@
       </div>
       <label class="drums"><input type="checkbox" id="drums" checked><span class="label">Drums</span></label>
     </div>
-    <p class="fine">A Web Audio sketch of the synth at its defaults: root <code>A2</code>, 2 octaves, 120 ms glide, 500 ms usage smoothing. The CLI reads the load from <code>powermetrics</code> or <code>nvidia-smi</code>; here you set it by hand.</p>
+    <p class="fine">A Web Audio sketch of the synth at its defaults: root <code>A2</code>, 2 octaves, 120 ms glide, 500 ms usage smoothing. The CLI reads the load from <code>ioreg</code>, <code>powermetrics</code>, or <code>nvidia-smi</code>; here you set it by hand.</p>
   </div>
 
   <section aria-labelledby="how-h">
     <h2 id="how-h">How it works</h2>
     <ol class="steps">
-      <li><h3>Sample</h3><p>A background thread polls GPU utilization via <code>powermetrics</code> on Apple Silicon or <code>nvidia-smi</code> on NVIDIA GPUs.</p></li>
+      <li><h3>Sample</h3><p>A background thread polls GPU utilization via <code>ioreg</code> on macOS (no <code>sudo</code>; optional <code>powermetrics</code>) or <code>nvidia-smi</code> on NVIDIA GPUs.</p></li>
       <li><h3>Smooth and map</h3><p>The usage signal is exponentially eased (<code>--smooth</code>), then mapped onto a minor pentatonic spanning <code>--octaves</code> from <code>--root</code>, so jumps in GPU load glide through the scale up and down.</p></li>
       <li><h3>Drone</h3><p>A streaming drone glides toward that pitch; timbre comes from the selected track.</p></li>
       <li><h3>Drums</h3><p>Optional procedural drums (kick / snare / hats) ride underneath. BPM and pattern density rise with GPU load; hits are scheduled at sixteenth-note boundaries.</p></li>
@@ -186,7 +186,7 @@
     <table>
       <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
       <tbody>
-        <tr><td><code>--backend NAME</code></td><td><code>auto</code></td><td>GPU backend: <code>auto</code>, <code>apple</code>, or <code>nvidia</code></td></tr>
+        <tr><td><code>--backend NAME</code></td><td><code>auto</code></td><td>GPU backend: <code>auto</code>, <code>apple</code> (<code>ioreg</code>), <code>powermetrics</code>, or <code>nvidia</code></td></tr>
         <tr><td><code>--gpu ID</code></td><td>all</td><td>NVIDIA GPU index, UUID, PCI bus ID, or comma-separated list (default: busiest visible GPU)</td></tr>
         <tr><td><code>--interval MS</code></td><td><code>500</code></td><td>GPU sample interval; at least <code>100</code> ms</td></tr>
         <tr><td><code>--root NOTE</code></td><td><code>A2</code></td><td>Root of the minor pentatonic (e.g. <code>C3</code>)</td></tr>
@@ -200,17 +200,17 @@
         <tr><td><code>--version</code></td><td>—</td><td>Print the version and exit</td></tr>
       </tbody>
     </table>
-    <div class="cmd"><code>sudo watt-a-beat --track warm --drums --drum-level 0.6</code><button type="button" data-copy aria-live="polite">Copy</button></div>
+    <div class="cmd"><code>watt-a-beat --track warm --drums --drum-level 0.6</code><button type="button" data-copy aria-live="polite">Copy</button></div>
     <p class="fine">Without <code>--track</code> on a TTY, a dropdown asks for the timbre and a prompt asks about drums. Non-interactive runs default to <code>hum</code> with drums on. Invalid values exit with code <code>2</code> before GPU sampling or audio startup. Ctrl+C stops cleanly.</p>
   </section>
 </main>
 
 <footer>
   <h2>Install</h2>
-  <p>Install from <a href="https://pypi.org/project/watt-a-beat/">PyPI</a> with <code>pip</code> or <a href="https://docs.astral.sh/uv/">uv</a>, then run <code>watt-a-beat</code> (or <code>sudo watt-a-beat</code> on macOS):</p>
+  <p>Install from <a href="https://pypi.org/project/watt-a-beat/">PyPI</a> with <code>pip</code> or <a href="https://docs.astral.sh/uv/">uv</a>, then run <code>watt-a-beat</code>:</p>
   <div class="cmd"><code>pip install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
   <div class="cmd"><code>uv tool install watt-a-beat</code><button type="button" data-copy aria-live="polite">Copy</button></div>
-  <p class="fine">Or clone <a href="https://github.com/deven367/watt-a-beat">deven367/watt-a-beat</a> and run <code>uv sync --group dev</code>. Apple Silicon uses <code>powermetrics</code> (needs <code>sudo</code>); NVIDIA uses <code>nvidia-smi</code> (no <code>sudo</code>; Linux needs PortAudio).</p>
+  <p class="fine">Or clone <a href="https://github.com/deven367/watt-a-beat">deven367/watt-a-beat</a> and run <code>uv sync --group dev</code>. macOS uses <code>ioreg</code> (no <code>sudo</code>; pass <code>--backend powermetrics</code> with <code>sudo</code> for HW residency) and NVIDIA uses <code>nvidia-smi</code> (no <code>sudo</code>; Linux needs PortAudio).</p>
 </footer>
 
 <script type="application/json" id="watt-a-beat-spec">

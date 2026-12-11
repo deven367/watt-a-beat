@@ -10,13 +10,13 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 
 - Package: `watt_a_beat/`; console script `watt-a-beat` → `watt_a_beat.cli:entry` (raises `SystemExit` so exit codes work)
 - Invoke via `uv run watt-a-beat` or `python -m watt_a_beat`. **No top-level `main.py`** — it was removed on purpose; do not reintroduce it
-- Targets: macOS on Apple Silicon (via `powermetrics`) and NVIDIA GPUs on Linux/Windows (via `nvidia-smi`, no root required). Planned roadmap: additional pluggable GPU backends for AMD, Intel, etc.
+- Targets: macOS (rootless via `ioreg`, optional `powermetrics` with `sudo`) and NVIDIA GPUs on Linux/Windows (via `nvidia-smi`, no root required). Planned roadmap: additional pluggable GPU backends for AMD, Intel, etc.
 - Sound: minor pentatonic (root `A2`, default span 2 octaves), portamento glide (~120 ms), volume soft-linked to usage with a floor
 
 ## File map
 
 - `spec.json` and `spec.py` — shared musical defaults, track presets, and drum patterns. The Python loader reads the package resource. Update the copy embedded in `docs/index.html` when the spec changes. A parity test checks both copies.
-- `gpu.py` — pluggable `GPUBackend` registry (`apple` via `powermetrics`, `nvidia` via `nvidia-smi`), `resolve_backend` (`auto` picks `apple` on macOS, `nvidia` if `nvidia-smi` is on `PATH`), and `GPUSampler` background poller with interval pacing under a lock
+- `gpu.py` — pluggable `GPUBackend` registry (`apple` via rootless `ioreg`, `powermetrics` via `powermetrics`, `nvidia` via `nvidia-smi`), `resolve_backend` (`auto` picks `apple` on macOS, `nvidia` if `nvidia-smi` is on `PATH`), and `GPUSampler` background poller with interval pacing under a lock
 - `audio.py` — `UsageMapper` (usage → scale frequency) and `DroneSynth` (streaming callback: portamento, usage-linked volume, usage smoothing, drum mix); renderers for the 5 timbres
 - `tracks.py` — frozen `TrackPreset` registry: `hum`, `warm`, `buzz`, `pulse`, `glass`
 - `drums.py` — `DrumMachine`: synthesized kick/snare/hat, 16-step patterns, BPM ~72–148 from usage, denser hits when busy
@@ -36,10 +36,11 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 
 ## GPU sampling
 
-- `resolve_backend("auto")` selects `apple` when `sys.platform == "darwin"`, else `nvidia` if `shutil.which("nvidia-smi")` succeeds, else raises `GPUSampleError`
-- `apple` (`powermetrics`): must run as root; without sudo it prints `powermetrics must be invoked as the superuser`. Surface a clear `sudo uv run watt-a-beat` message on failure. Parse `GPU HW active residency: X.XX%` first; fall back to `100 - GPU idle residency`
+- `resolve_backend("auto")` selects `apple` (`ioreg`, rootless) when `sys.platform == "darwin"`, else `nvidia` if `shutil.which("nvidia-smi")` succeeds, else raises `GPUSampleError`
+- `apple` (`ioreg`): no root required; queries `ioreg -r -d 1 -c IOAccelerator -a` (XML plist parsed via `plistlib`), reads `PerformanceStatistics["Device Utilization %"]` (fallback `"GPU Activity(%)"`), and takes `max` across accelerator entries
+- `powermetrics`: opt-in (`--backend powermetrics`); must run as root; without sudo it prints `powermetrics must be invoked as the superuser`. Surface a clear `sudo uv run watt-a-beat` message on failure. Parse `GPU HW active residency: X.XX%` first; fall back to `100 - GPU idle residency`
 - `nvidia` (`nvidia-smi`): no root required; queries `nvidia-smi [--id=<gpu>] --query-gpu=utilization.gpu --format=csv,noheader,nounits`, skips unavailable entries (`[N/A]` / `[Not Supported]`), and takes `max` across visible GPUs. Multi-line stderr/stdout errors are whitespace-flattened so the `\r` status line never wraps
-- `GPUSampler._run()` uniformly paces iterations via `self._stop.wait(max(0.01, interval_s - elapsed))`, which yields `0.01` s after blocking `powermetrics` calls and paces instant `nvidia-smi` queries to `--interval` while waking immediately on `stop()`
+- `GPUSampler._run()` uniformly paces iterations via `self._stop.wait(max(0.01, interval_s - elapsed))`, which yields `0.01` s after blocking `powermetrics` calls and paces fast `ioreg` / `nvidia-smi` queries to `--interval` while waking immediately on `stop()`
 - Sampler shutdown retains and joins its worker until the in-flight sample finishes or reaches its bounded subprocess timeout; restarting clears the stop event before launching a new worker.
 
 ## Conventions

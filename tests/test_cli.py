@@ -51,8 +51,8 @@ def test_main_rejects_blank_gpu(gpu: str, capsys: pytest.CaptureFixture[str]) ->
     assert "--gpu must be a non-empty GPU identifier" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("backend", ["apple", "auto"])
-def test_main_rejects_gpu_for_apple(
+@pytest.mark.parametrize("backend", ["apple", "powermetrics", "auto"])
+def test_main_rejects_gpu_for_macos_backends(
     backend: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     with (
@@ -63,7 +63,7 @@ def test_main_rejects_gpu_for_apple(
         assert main(["--backend", backend, "--gpu", "0"]) == 2
     which.assert_not_called()
     choose_track.assert_not_called()
-    assert "GPU selection is not supported by Apple Silicon" in capsys.readouterr().err
+    assert "GPU selection is not supported by" in capsys.readouterr().err
 
 
 def test_main_rejects_unknown_track_before_backend_detection(
@@ -192,7 +192,7 @@ def test_startup_failure_cleans_up(
         stream = MagicMock()
         stream.close.side_effect = resource.close
         with (
-            patch("watt_a_beat.gpu.sample_once", return_value=12.5) as sample,
+            patch("watt_a_beat.gpu.sample_ioreg", return_value=12.5) as sample,
             patch("watt_a_beat.audio.sd.OutputStream", return_value=stream),
             patch("watt_a_beat.cli.GPUSampler", return_value=sampler),
             patch("watt_a_beat.cli.DroneSynth", return_value=synth),
@@ -218,7 +218,7 @@ def test_audio_stop_failure_still_stops_sampler() -> None:
         stream.stop.side_effect = RuntimeError("stop failed")
         stream.close.side_effect = resource.close
         with (
-            patch("watt_a_beat.gpu.sample_once", return_value=12.5),
+            patch("watt_a_beat.gpu.sample_ioreg", return_value=12.5),
             patch("watt_a_beat.audio.sd.OutputStream", return_value=stream),
             patch("watt_a_beat.cli.GPUSampler", return_value=sampler),
             patch("watt_a_beat.cli.DroneSynth", return_value=synth),

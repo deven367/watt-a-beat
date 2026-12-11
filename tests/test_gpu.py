@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import plistlib
 import subprocess
 import threading
 from unittest.mock import MagicMock, call, patch
@@ -11,9 +12,11 @@ import pytest
 from watt_a_beat.gpu import (
     GPUSampleError,
     GPUSampler,
+    parse_ioreg_output,
     parse_nvidia_smi_output,
     parse_powermetrics_output,
     resolve_backend,
+    sample_ioreg,
     sample_nvidia_smi,
     sample_once,
 )
@@ -104,6 +107,86 @@ def test_sample_once_timeout() -> None:
         pytest.raises(GPUSampleError, match="timed out"),
     ):
         sample_once()
+
+
+@pytest.mark.parametrize(
+    ("payload", "usage"),
+    [
+        ([{"PerformanceStatistics": {"Device Utilization %": 27}}], 27.0),
+        (
+            [
+                {"PerformanceStatistics": {"Device Utilization %": 12}},
+                {"PerformanceStatistics": {"Device Utilization %": 64}},
+            ],
+            64.0,
+        ),
+        ([{"PerformanceStatistics": {"GPU Activity(%)": 38}}], 38.0),
+        ([{"PerformanceStatistics": {"Device Utilization %": 150}}], 100.0),
+        ([{"PerformanceStatistics": {"Device Utilization %": -5}}], 0.0),
+        ({"PerformanceStatistics": {"Device Utilization %": 19}}, 19.0),
+    ],
+)
+def test_parse_ioreg_output(payload: object, usage: float) -> None:
+    assert parse_ioreg_output(plistlib.dumps(payload)) == usage
+
+
+@pytest.mark.parametrize(
+    ("data", "match"),
+    [
+        (b"  \n", "Empty output from ioreg"),
+        (b"not a plist", "Could not parse ioreg plist"),
+        (plistlib.dumps([]), "Could not find GPU utilization"),
+        (
+            plistlib.dumps([{"PerformanceStatistics": {"Device Utilization %": True}}]),
+            "Could not find GPU utilization",
+        ),
+        (
+            plistlib.dumps([{"PerformanceStatistics": {"Renderer Utilization %": 10}}]),
+            "Could not find GPU utilization",
+        ),
+    ],
+)
+def test_parse_ioreg_output_errors(data: bytes, match: str) -> None:
+    with pytest.raises(GPUSampleError, match=match):
+        parse_ioreg_output(data)
+
+
+def test_sample_ioreg_success() -> None:
+    cmd = ["ioreg", "-r", "-d", "1", "-c", "IOAccelerator", "-a"]
+    stdout = plistlib.dumps([{"PerformanceStatistics": {"Device Utilization %": 41}}])
+    result = subprocess.CompletedProcess(cmd, 0, stdout, b"")
+    with patch("watt_a_beat.gpu.subprocess.run", return_value=result) as run:
+        assert sample_ioreg(timeout=2.5) == 41.0
+
+    run.assert_called_once_with(cmd, capture_output=True, timeout=2.5, check=False)
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        (FileNotFoundError("ioreg"), "ioreg not found"),
+        (PermissionError("denied"), "Could not run ioreg"),
+        (subprocess.TimeoutExpired("ioreg", 5.0), r"ioreg timed out\."),
+    ],
+)
+def test_sample_ioreg_cannot_run(failure: Exception, message: str) -> None:
+    with (
+        patch("watt_a_beat.gpu.subprocess.run", side_effect=failure),
+        pytest.raises(GPUSampleError, match=message),
+    ):
+        sample_ioreg()
+
+
+def test_sample_ioreg_exit_error() -> None:
+    result = subprocess.CompletedProcess(
+        ["ioreg"], 1, b"bad\n", b"registry error\n"
+    )
+    with (
+        patch("watt_a_beat.gpu.subprocess.run", return_value=result),
+        pytest.raises(GPUSampleError, match=r"ioreg failed \(exit 1\): bad registry error$") as exc_info,
+    ):
+        sample_ioreg()
+    assert "\n" not in str(exc_info.value)
 
 
 @pytest.mark.parametrize(
@@ -215,11 +298,14 @@ def test_sample_nvidia_smi_exit_error(
 def test_resolve_explicit_backends() -> None:
     with patch("watt_a_beat.gpu.shutil.which") as which:
         apple = resolve_backend("apple")
+        powermetrics = resolve_backend("powermetrics")
         nvidia = resolve_backend("nvidia")
 
     which.assert_not_called()
-    assert apple.description == "Apple Silicon GPU via powermetrics"
+    assert apple.description == "macOS GPU via ioreg"
     assert not apple.supports_gpu_select
+    assert powermetrics.description == "Apple Silicon GPU via powermetrics"
+    assert not powermetrics.supports_gpu_select
     assert nvidia.description == "NVIDIA GPU via nvidia-smi"
     assert nvidia.supports_gpu_select
     with pytest.raises(ValueError, match="Unknown GPU backend.*unknown"):
@@ -246,6 +332,19 @@ def test_resolve_auto_without_backend() -> None:
         pytest.raises(GPUSampleError, match="--backend apple.*macOS.*--backend nvidia.*nvidia-smi"),
     ):
         resolve_backend()
+
+
+def test_sampler_apple_start_uses_ioreg() -> None:
+    sampler = GPUSampler(interval_ms=250, backend="apple")
+    with (
+        patch("watt_a_beat.gpu.sample_ioreg", return_value=24.0) as sample,
+        patch("watt_a_beat.gpu.threading.Thread") as thread,
+    ):
+        sampler.start()
+
+    sample.assert_called_once_with()
+    thread.return_value.start.assert_called_once_with()
+    assert sampler.usage == 24.0
 
 
 def test_sampler_nvidia_start_probes_selected_gpu() -> None:
@@ -293,7 +392,7 @@ def test_sampler_paces_background_samples(elapsed: float, delay: float) -> None:
     ],
 )
 def test_sampler_error_backoff_and_recovery(failure: Exception, message: str) -> None:
-    sampler = GPUSampler(interval_ms=500, backend="apple")
+    sampler = GPUSampler(interval_ms=500, backend="powermetrics")
     now = 10.0
 
     def fake_sample(_interval_ms: int) -> float:
@@ -320,7 +419,7 @@ def test_sampler_error_backoff_and_recovery(failure: Exception, message: str) ->
 
 
 def test_sampler_stop_waits_for_blocked_worker() -> None:
-    sampler = GPUSampler(backend="apple")
+    sampler = GPUSampler(backend="powermetrics")
     sampling = threading.Event()
     release = threading.Event()
     stopped = threading.Event()
@@ -379,7 +478,7 @@ def test_sampler_stop_waits_for_blocked_worker() -> None:
 
 
 def test_stopped_sampler_restarts_background_sampling() -> None:
-    sampler = GPUSampler(backend="apple")
+    sampler = GPUSampler(backend="powermetrics")
     first_sampling = threading.Event()
     restarted_sampling = threading.Event()
     initial_usages = iter([10.0, 30.0])
