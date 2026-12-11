@@ -16,7 +16,7 @@ _SCOPE_POINTS = 96
 _TICK_MS = 33
 _SHADE_BARS = 8
 
-_MONO = "Menlo" if sys.platform == "darwin" else "TkFixedFont"
+_MONO = "Menlo" if sys.platform == "darwin" else "Courier"
 
 # Classic Winamp dark metallic + phosphor green palette
 _BG_OUTER = "#525b70"
@@ -574,6 +574,7 @@ class WinampWidget:
         self._drums_btn.widget.pack(side="right", padx=(0, 3))
 
     def _bind_keys(self) -> None:
+        self.root.bind("<ButtonPress-1>", lambda _e: self.root.focus_force())
         self.root.bind("<Escape>", lambda _e: self.close())
         self.root.bind("q", lambda _e: self.close())
         self.root.bind("m", lambda _e: self.toggle_mute())

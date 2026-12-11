@@ -356,12 +356,8 @@ class DroneSynth:
         outdata: np.ndarray,
         frames: int,
         _time,
-        status: sd.CallbackFlags,
+        _status: sd.CallbackFlags,
     ) -> None:
-        if status:
-            # Underruns etc. — keep going; status is logged by PortAudio.
-            pass
-
         with self._lock:
             target_hz = self._target_hz
             target_usage = self._target_usage

@@ -56,57 +56,88 @@
   }
   button:hover { border-color: var(--muted); }
 
-  /* Winamp widget showcase */
-  .widget-shot {
-    margin: 0 0 2.5rem;
-    padding: 1.25rem;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 0.875rem;
-  }
-  .widget-shot header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-  .widget-shot img {
-    display: block;
-    width: 100%;
-    max-width: 34rem;
-    height: auto;
-    margin: 0 auto 1rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--bg);
-  }
-  .widget-shot figcaption { margin: 0; }
-
-  /* Audition panel */
+  /* Merged Winamp Classic Deck + Live Audition Panel */
   .panel { margin-bottom: 4rem; padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.875rem; }
-  .panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-  .led { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #3b2f17; transition: background 0.15s, box-shadow 0.15s; }
+  .panel > header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 1.1rem; }
+  .stage-hint { display: inline-flex; align-items: center; gap: 0.45rem; font: 500 0.72rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+  .led { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #3b2f17; transition: background 0.15s, box-shadow 0.15s; }
   [data-playing] .led { background: var(--accent); box-shadow: 0 0 0.6rem var(--accent); }
-  .display { padding: 0.75rem; color: var(--accent); background: var(--inset); border: 1px solid var(--line); border-radius: 0.5rem; }
-  #status { margin: 0; min-height: 3em; font-size: clamp(0.7rem, 2.8vw, 1rem); line-height: 1.5; white-space: pre-wrap; }
-  canvas { display: block; width: 100%; height: 7rem; margin-top: 0.5rem; }
-  .controls { display: grid; gap: 1.25rem; align-items: center; margin: 1.25rem 0; }
-  #play { color: #14100a; background: var(--accent); border-color: var(--accent); }
-  #play:disabled { opacity: 0.4; cursor: not-allowed; }
-  .load, .drums, .tracks { display: flex; align-items: center; gap: 0.75rem; }
-  .load input { flex: 1; min-width: 0; }
-  input { accent-color: var(--accent); }
-  output { min-width: 3.5rem; font: 0.8rem var(--mono); text-align: right; }
-  .seg { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.25rem; }
-  .seg label {
-    padding: 0.5rem 0; font: 500 0.75rem var(--mono); text-align: center; cursor: pointer;
-    color: var(--muted); border: 1px solid var(--line); border-radius: 0.375rem;
+
+  .winamp {
+    width: 100%; max-width: 34rem; margin: 0 auto 1.1rem; padding: 7px; border-radius: 4px;
+    background: linear-gradient(180deg, #343946 0%, #232732 14%, #1a1d26 100%);
+    border: 2px solid #525b70; border-right-color: #0c0e13; border-bottom-color: #0c0e13;
+    box-shadow: inset 1px 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.62);
+    font-family: var(--mono); color: #cfd7e6; user-select: none;
   }
-  .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg label:has(:checked) { color: #14100a; background: var(--accent); border-color: var(--accent); }
-  .seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
-  .panel .fine { margin: 0; }
+  .winamp button { min-width: 0; border-radius: 0; transition: none; }
+  .winamp button:hover { border-color: #828ea8; border-right-color: #0e1016; border-bottom-color: #0e1016; }
+  .wa-winbtn, .wa-btn, .wa-tracks label {
+    font-weight: 700; color: #c5cedf; cursor: pointer;
+    background: linear-gradient(180deg, #434b5c, #272c38);
+    border: 1px solid #667085; border-right-color: #0e1016; border-bottom-color: #0e1016;
+  }
+  .wa-lcd, .wa-crt { border: 1px solid #000; box-shadow: inset 0 1px 5px rgba(0,0,0,0.95), 0 1px 0 rgba(255,255,255,0.12); display: flex; flex-direction: column; }
+  .wa-seek-row, .wa-mid, .wa-mini-sl { display: flex; align-items: center; background: #14171f; border: 1px solid #0b0d12; }
+
+  .wa-titlebar { display: flex; align-items: center; gap: 6px; padding: 3px 6px; background: linear-gradient(90deg, #163056 0%, #2b548c 48%, #19263a 100%); border: 1px solid #0d1118; }
+  .wa-led { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #ffb224; border: 1px solid #3d2800; box-shadow: 0 0 6px rgba(255,178,36,0.55); }
+  [data-playing] .wa-led { background: #39ff5a; border-color: #0a2910; box-shadow: 0 0 7px rgba(57,255,90,0.75); }
+  [data-muted] .wa-led { background: #ffb224; border-color: #3d2800; box-shadow: 0 0 6px rgba(255,178,36,0.65); }
+  .wa-title { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; color: #e6f0ff; white-space: nowrap; }
+  .wa-grip { flex: 1; height: 8px; margin: 0 4px; background: repeating-linear-gradient(180deg, rgba(160,198,255,0.35) 0 1px, transparent 1px 3px); }
+  .wa-winbtn { padding: 1px 5px; font-size: 0.62rem; line-height: 1.25; }
+  .wa-shade-inline { display: none; align-items: center; gap: 5px; flex: 1; min-width: 0; }
+  .winamp.shaded .wa-shade-inline { display: flex; }
+  .winamp.shaded .wa-grip, .winamp.shaded .wa-body { display: none; }
+  .wa-shade-pill { padding: 1px 6px; background: #060a07; border: 1px solid #000; color: #39ff5a; font-size: 0.66rem; font-weight: 700; white-space: pre; overflow: hidden; }
+  .wa-shade-canvas { width: 64px; height: 14px; margin: 0; background: #050809; border: 1px solid #000; display: block; flex-shrink: 0; }
+
+  .wa-body { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .wa-main { display: grid; grid-template-columns: 7.6rem 1fr; gap: 6px; }
+  .wa-lcd { background: #060a07; padding: 7px 8px; justify-content: space-between; }
+  .wa-lcd-tag { font-size: 0.54rem; letter-spacing: 0.14em; color: #1f8f35; }
+  .wa-digits { font-size: 1.85rem; font-weight: 700; line-height: 1.04; color: #39ff5a; text-shadow: 0 0 10px rgba(57,255,90,0.48); }
+  .wa-lcd-bpm { font-size: 0.68rem; color: #32c94e; }
+  .wa-subdigits { display: flex; justify-content: space-between; font-size: 0.68rem; color: #21b83d; border-top: 1px solid #122416; padding-top: 4px; margin-top: 2px; }
+  .wa-crt { background: #050809; padding: 5px; gap: 4px; min-width: 0; }
+  .wa-marquee { padding: 2px 6px; background: #0a120c; border: 1px solid #162619; font-size: 0.66rem; color: #52ff72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #scope { display: block; width: 100%; height: 5.5rem; margin: 0; cursor: pointer; image-rendering: pixelated; }
+
+  .wa-seek-row { gap: 8px; padding: 5px 7px; }
+  .wa-seek-lbl { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; color: #ffb224; white-space: nowrap; }
+  .wa-seek-row input[type="range"] { flex: 1; min-width: 0; accent-color: #ffb224; cursor: pointer; }
+  .wa-seek-val { font-size: 0.68rem; font-weight: 700; color: #39ff5a; min-width: 2.8rem; text-align: right; }
+
+  .wa-mid { gap: 6px; padding: 4px 6px; }
+  .wa-badge { padding: 1px 5px; font-size: 0.6rem; font-weight: 700; background: #09100b; border: 1px solid #1c2e20; color: #42e862; }
+  .wa-badge.dim { color: #455249; border-color: #161d18; }
+  .wa-vu { flex: 1; min-width: 0; width: 100%; height: 10px; margin: 0; display: block; }
+
+  .wa-tracks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .wa-tracks label { position: relative; padding: 5px 4px; font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
+  .wa-tracks input { position: absolute; opacity: 0; pointer-events: none; }
+  .wa-tracks label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wa-btn { padding: 5px 8px; font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; }
+  .wa-btn.lit, .wa-winbtn.lit, .wa-tracks label:has(:checked) { color: #52ff72; text-shadow: 0 0 6px rgba(82,255,114,0.55); }
+  .wa-btn.amber, .wa-winbtn.amber { color: #ffb224; text-shadow: 0 0 6px rgba(255,178,36,0.55); }
+  #play { padding: 5px 12px; color: #14100a; background: linear-gradient(180deg, #ffb938, #d98a10); border-color: #ffd67a; border-right-color: #5c3900; border-bottom-color: #5c3900; }
+  [data-playing] #play { color: #061409; background: linear-gradient(180deg, #3de85b, #1d9e35); border-color: #8dff9f; border-right-color: #0c3d16; border-bottom-color: #0c3d16; }
+  #play:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .wa-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+  .wa-btn-row { display: flex; gap: 4px; align-items: center; }
+  .wa-mini-sl { display: inline-flex; gap: 4px; padding: 3px 6px; font-size: 0.6rem; color: #8f9bb0; }
+  .wa-mini-sl input { width: 3.4rem; accent-color: #42e862; cursor: pointer; }
+  .panel-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1rem; }
+  .panel-foot .fine { flex: 1; min-width: 16rem; margin: 0; }
+  .shade-try { min-width: 0; padding: 0.35rem 0.7rem; font-size: 0.72rem; color: var(--accent); background: var(--inset); }
+  @media (max-width: 32rem) {
+    .wa-main { grid-template-columns: 1fr; }
+    .wa-lcd { flex-direction: row; align-items: center; gap: 0.75rem; }
+    .wa-subdigits { border-top: 0; padding-top: 0; margin-top: 0; gap: 0.5rem; }
+    .winamp.shaded .wa-title { display: none; }
+  }
 
   .steps { display: grid; gap: 2rem 3rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
   .steps li { counter-increment: step; }
@@ -132,11 +163,6 @@
   td:first-child { color: var(--accent); }
 
   @media (min-width: 36rem) {
-    #status { min-height: 0; }
-    .display { padding: 1rem; }
-    .controls { grid-template-columns: auto 1fr auto; }
-    .load { grid-column: 2 / 4; }
-    .tracks { grid-column: 1 / 3; }
     .steps { grid-template-columns: 1fr 1fr; }
     .presets li { grid-template-columns: 5rem 4.5rem 1fr; gap: 1.5rem; }
     thead { display: table-header-group; }
@@ -159,41 +185,87 @@
     <p class="fine">Then run <code>watt-a-beat --gui</code> (or <code>watt-a-beat</code> in the terminal) — no <code>sudo</code> needed on macOS (<code>ioreg</code>) or NVIDIA (<code>nvidia-smi</code>), and zero extra GUI dependencies. Requires Python 3.12+.</p>
   </header>
 
-  <figure class="widget-shot" aria-labelledby="widget-h">
-    <header>
-      <h2 id="widget-h">Winamp Classic Deck</h2>
-      <span class="label">watt-a-beat --gui</span>
-    </header>
-    <img src="./winamp-widget.png" alt="watt-a-beat frameless Winamp-style floating widget showing full deck with 20-band peak-hold FFT bars and collapsed WindowShade mini-bar" width="520" height="390">
-    <figcaption class="fine">Frameless, draggable, always-on-top desktop widget built on Python's stdlib <code>tkinter</code> — no browser tab or local server. Switch <code>BARS</code> / <code>SCOPE</code>, toggle tracks, drums, mute, and volume live, or click <code>_</code> (double-click the titlebar) to collapse into the 30 px Winamp WindowShade mini-bar.</figcaption>
-  </figure>
-
   <div class="panel" id="panel" role="group" aria-labelledby="audition-h">
-    <header><h2 id="audition-h">Audition</h2><span class="led"></span></header>
-    <div class="display">
-      <pre id="status">[hum] GPU  42.3% → G3 ( 196.0 Hz)  drums  90.0 BPM</pre>
-      <canvas id="scope" aria-hidden="true"></canvas>
-    </div>
-    <div class="controls">
-      <button type="button" id="play">Play</button>
-      <label class="load">
-        <span class="label">GPU load</span>
-        <input type="range" id="load" min="0" max="100" step="0.1" value="42.3">
-        <output id="load-out" for="load">42.3%</output>
-      </label>
-      <div class="tracks" role="radiogroup" aria-labelledby="track-l">
-        <span class="label" id="track-l">Track</span>
-        <div class="seg" id="tracks">
+    <header>
+      <h2 id="audition-h">Live Winamp Deck Audition</h2>
+      <span class="stage-hint"><span class="led"></span>Click Play · drag GPU load · click _ to shade</span>
+    </header>
+
+    <div class="winamp" id="winamp-deck">
+      <div class="wa-titlebar" id="wa-titlebar" title="Double-click to toggle WindowShade">
+        <span class="wa-led" aria-hidden="true"></span>
+        <span class="wa-title">WATT-A-BEAT</span>
+
+        <div class="wa-shade-inline">
+          <span class="wa-shade-pill" id="shade-readout"> 42% G3   90BPM</span>
+          <canvas id="shade-bars" class="wa-shade-canvas" width="64" height="14" aria-hidden="true"></canvas>
+          <button type="button" class="wa-winbtn" id="shade-play" aria-label="Play or stop">▶</button>
+          <button type="button" class="wa-winbtn" id="shade-mute" aria-label="Mute">M</button>
+        </div>
+
+        <div class="wa-grip" aria-hidden="true"></div>
+        <button type="button" class="wa-winbtn" id="wa-shade" aria-label="Toggle WindowShade mini-bar" title="Toggle WindowShade mini-bar">_</button>
+        <button type="button" class="wa-winbtn" id="wa-close" aria-label="Stop audition" title="Stop audition">x</button>
+      </div>
+
+      <div class="wa-body">
+        <div class="wa-main">
+          <div class="wa-lcd">
+            <span class="wa-lcd-tag">GPU UTIL</span>
+            <div class="wa-digits" id="lcd-pct">42%</div>
+            <div class="wa-lcd-bpm" id="lcd-bpm">104 BPM</div>
+            <div class="wa-subdigits">
+              <span id="lcd-note">G3</span>
+              <span id="lcd-hz">196Hz</span>
+            </div>
+          </div>
+          <div class="wa-crt">
+            <div class="wa-marquee" id="status">* HUM · CLICK PLAY TO AUDITION · 104.1 BPM *</div>
+            <canvas id="scope" width="360" height="88" title="Click to toggle BARS / SCOPE" aria-hidden="true"></canvas>
+          </div>
+        </div>
+
+        <div class="wa-seek-row">
+          <span class="wa-seek-lbl">GPU LOAD</span>
+          <input type="range" id="load" min="0" max="100" step="0.1" value="42.3" aria-label="Simulated GPU load">
+          <output class="wa-seek-val" id="load-out" for="load">42.3%</output>
+          <button type="button" class="wa-btn" id="auto-load" aria-pressed="false" title="Simulate fluctuating GPU load">AUTO</button>
+        </div>
+
+        <div class="wa-mid">
+          <span class="wa-badge" id="track-badge">HUM</span>
+          <span class="wa-badge" id="drum-badge">DRUMS</span>
+          <span class="wa-badge" id="rate-badge">44kHz</span>
+          <canvas id="vu" class="wa-vu" width="240" height="10" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="wa-tracks" id="tracks" role="radiogroup" aria-label="Track timbre">
           <label><input type="radio" name="track" value="hum" checked>hum</label>
           <label><input type="radio" name="track" value="warm">warm</label>
           <label><input type="radio" name="track" value="buzz">buzz</label>
           <label><input type="radio" name="track" value="pulse">pulse</label>
           <label><input type="radio" name="track" value="glass">glass</label>
         </div>
+
+        <div class="wa-footer">
+          <div class="wa-btn-row">
+            <button type="button" class="wa-btn" id="play">▶ PLAY</button>
+            <button type="button" class="wa-btn lit" id="mode-bars" aria-pressed="true">BARS</button>
+            <button type="button" class="wa-btn" id="mode-scope" aria-pressed="false">SCOPE</button>
+          </div>
+          <div class="wa-btn-row">
+            <label class="wa-mini-sl"><span>VOL</span><input type="range" id="vol" min="5" max="100" value="25" aria-label="Master volume"></label>
+            <button type="button" class="wa-btn lit" id="drums-btn" aria-pressed="true">DRUMS</button>
+            <button type="button" class="wa-btn" id="mute-btn" aria-pressed="false">MUTE</button>
+          </div>
+        </div>
       </div>
-      <label class="drums"><input type="checkbox" id="drums" checked><span class="label">Drums</span></label>
     </div>
-    <p class="fine">A Web Audio sketch of the synth at its defaults: root <code>A2</code>, 2 octaves, 120 ms glide, 500 ms usage smoothing. The CLI reads the load from <code>ioreg</code>, <code>powermetrics</code>, or <code>nvidia-smi</code>; here you set it by hand.</p>
+
+    <div class="panel-foot">
+      <p class="fine">Live Web Audio synth at the CLI defaults: root <code>A2</code>, 2 octaves, 120 ms glide, 500 ms smoothing. Run <code>watt-a-beat --gui</code> to float this exact frameless <code>tkinter</code> deck over your desktop — zero extra dependencies.</p>
+      <button type="button" class="shade-try" id="shade-try">Try WindowShade _</button>
+    </div>
   </div>
 
   <section aria-labelledby="how-h">
@@ -294,8 +366,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
+const setText = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
 const SPEC = JSON.parse($('watt-a-beat-spec').textContent);
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- Model: mirrors watt_a_beat/audio.py and drums.py at the CLI defaults ----
 const SMOOTH = SPEC.synth.smooth_ms / 1000, GLIDE = SPEC.synth.glide_ms / 1000;
@@ -330,25 +402,26 @@ const {
   hat_idle: HAT_IDLE, hat_busy: HAT_BUSY,
 } = SPEC.drums.patterns;
 
-let track = SPEC.tracks.default, drumsOn = true, playing = false;
-let target = 42.3, usage = target, note = noteFor(usage), hz = note.hz, bpm = 90;
-
-const pad = (x, width) => x.toFixed(1).padStart(width);
-const statusText = () =>
-  `[${track}] GPU ${pad(usage, 5)}% → ${note.name} (${pad(note.hz, 6)} Hz)` +
-  (drumsOn ? `  drums ${pad(bpm, 5)} BPM` : '');
+let track = SPEC.tracks.default, drumsOn = true, playing = false, muted = false;
+let visMode = 'bars', shaded = false, autoLoad = false, masterVolume = VOLUME;
+let target = 42.3, usage = target, note = noteFor(usage), hz = note.hz;
+let bpm = BPM_MIN + (BPM_MAX - BPM_MIN) * usage / 100;
 
 // ---- Audio ----
 // WaveShaper clamps its input to ±1, so signals run at half scale and the tanh curves undo it.
 const HALF = 0.5;
-let ctx, a, kit, step = 0, nextStep = 0;
+let ctx, a, kit, analyser, freqData, timeData, step = 0, nextStep = 0;
 
 function build() {
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
   ctx = new AudioContext();
   const gain = value => new GainNode(ctx, { gain: value });
   const tanh = k => new WaveShaperNode(ctx, {
     curve: Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(k * (i / 512 - 1))),
   });
+  analyser = new AnalyserNode(ctx, { fftSize: 2048, minDecibels: -90, maxDecibels: -10, smoothingTimeConstant: 0.45 });
+  freqData = new Uint8Array(analyser.frequencyBinCount);
+  timeData = new Float32Array(analyser.fftSize);
   a = {
     osc: new OscillatorNode(ctx, { frequency: hz }),
     osc2: new OscillatorNode(ctx, { frequency: hz, detune: 1200 * Math.log2(DETUNE) }),
@@ -360,8 +433,9 @@ function build() {
   a.osc2.connect(a.detuned).connect(a.shimmer);
   a.lfo.connect(a.depth).connect(a.shimmer.gain);
   a.shimmer.connect(tanh(1.2 / HALF)).connect(a.amp).connect(master);
-  a.drums.connect(master).connect(a.out).connect(ctx.destination);
+  a.drums.connect(master).connect(a.out).connect(analyser).connect(ctx.destination);
   for (const o of [a.osc, a.osc2, a.lfo]) o.start();
+  $('rate-badge').textContent = `${Math.round(ctx.sampleRate / 1000)}kHz`;
 
   const oneShot = (seconds, fn) => {
     const rate = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(seconds * rate), rate);
@@ -396,9 +470,8 @@ function hit(buffer, when, level = 1) {
 }
 
 // Queue the sixteenth-note steps that start within the next 100 ms.
-function scheduleDrums(dt) {
+function scheduleDrums() {
   const u = usage / 100, now = ctx.currentTime;
-  bpm += (BPM_MIN + (BPM_MAX - BPM_MIN) * u - bpm) * (1 - Math.exp(-dt / 0.28));
   for (nextStep = Math.max(nextStep, now); nextStep < now + 0.1; nextStep += 15 / bpm) {
     const s = step++ % 16;
     if (+(u > 0.55 ? KICK_BUSY : KICK_IDLE)[s]) hit(kit.kick, nextStep);
@@ -408,77 +481,222 @@ function scheduleDrums(dt) {
   }
 }
 
-// ---- Display ----
+// ---- Winamp Deck Display ----
 const scope = $('scope'), pen = scope.getContext('2d');
+const vu = $('vu'), vuPen = vu.getContext('2d');
+const shadeBars = $('shade-bars'), shadePen = shadeBars.getContext('2d');
+const BANDS = 20, SEGS = 16;
+const smoothBands = new Float32Array(BANDS), peakCaps = new Float32Array(BANDS);
+const segColor = (i, n) => { const r = i / Math.max(1, n - 1); return r > 0.78 ? '#ff3b30' : r > 0.5 ? '#f5d128' : '#2be34b'; };
+
+function computeBands(snap = false) {
+  if (playing && !muted && analyser) {
+    analyser.getByteFrequencyData(freqData);
+    const nyquist = ctx.sampleRate / 2, minF = 50, maxF = Math.min(10000, nyquist);
+    for (let i = 0; i < BANDS; i++) {
+      const f0 = minF * (maxF / minF) ** (i / BANDS), f1 = minF * (maxF / minF) ** ((i + 1) / BANDS);
+      const b0 = Math.max(0, Math.floor(f0 / nyquist * freqData.length));
+      const b1 = Math.min(freqData.length - 1, Math.max(b0, Math.ceil(f1 / nyquist * freqData.length)));
+      let peak = 0;
+      for (let b = b0; b <= b1; b++) if (freqData[b] > peak) peak = freqData[b];
+      const val = peak / 255;
+      smoothBands[i] = smoothBands[i] * 0.52 + val * 0.48;
+      peakCaps[i] = smoothBands[i] >= peakCaps[i] ? smoothBands[i] : Math.max(0, peakCaps[i] - 0.015);
+    }
+    return true;
+  }
+  const u = usage / 100, center = 0.14 + u * 0.58, otGain = TRACKS[track].h.length > 2 ? 0.28 : 0.14;
+  let moving = false;
+  for (let i = 0; i < BANDS; i++) {
+    const f = i / (BANDS - 1);
+    const harm = Math.exp(-(((f - center) * 3) ** 2)) * (0.38 + 0.52 * u);
+    const ot = otGain * Math.exp(-(((f - Math.min(0.95, center + 0.26)) * 4.2) ** 2)) * (0.35 + 0.65 * u);
+    const v = muted ? 0 : Math.min(0.92, 0.12 + harm + ot);
+    smoothBands[i] = snap ? v : smoothBands[i] * 0.7 + v * 0.3;
+    peakCaps[i] = snap ? Math.min(1, v + 0.08) : Math.max(smoothBands[i], peakCaps[i] - 0.02);
+    if (!snap && (Math.abs(v - smoothBands[i]) > 0.002 || Math.abs(peakCaps[i] - smoothBands[i]) > 0.01)) moving = true;
+  }
+  return moving;
+}
 
 function render() {
-  $('status').textContent = statusText();
-  const w = scope.width, h = scope.height, t = TRACKS[track];
-  const level = FLOOR + (1 - FLOOR) * usage / 100;
-  const shimmer = playing && t.shimmer && !reduceMotion
-    ? 1 + t.shimmer * Math.sin(2 * Math.PI * SHIMMER_HZ * performance.now() / 1000) : 1;
-  pen.clearRect(0, 0, w, h);
-  pen.strokeStyle = getComputedStyle(scope).color;
-  pen.lineWidth = h / 70;
-  pen.beginPath();
-  for (let x = 0; x <= w; x += 2) { // 25 ms of the drone
-    const y = h / 2 - Math.tanh(1.2 * wave(t, 2 * Math.PI * hz * 0.025 * x / w) * shimmer) * level * h / 2;
-    x ? pen.lineTo(x, y) : pen.moveTo(x, y);
+  const pct = Math.round(usage), tempoText = drumsOn ? `${bpm.toFixed(1)} BPM` : 'DRUMS OFF';
+  setText('lcd-pct', `${String(pct).padStart(2, ' ')}%`);
+  setText('lcd-bpm', drumsOn ? `${Math.round(bpm)} BPM` : 'DRONE');
+  setText('lcd-note', note.name);
+  setText('lcd-hz', `${Math.round(hz)}Hz`);
+  setText('track-badge', track.toUpperCase());
+  $('drum-badge').classList.toggle('dim', !drumsOn);
+  setText('status', `* ${track.toUpperCase()} · ${playing ? 'WEB AUDIO LIVE' : 'CLICK PLAY TO AUDITION'} · ${tempoText} *`);
+  setText('shade-readout', `${String(pct).padStart(3, ' ')}% ${note.name.padEnd(3, ' ')} ${drumsOn ? String(Math.round(bpm)).padStart(3, ' ') + 'BPM' : 'DRONE'}`);
+
+  const bandsMoving = computeBands();
+  const w = scope.width, h = scope.height, dpr = devicePixelRatio || 1;
+  pen.fillStyle = '#050809';
+  pen.fillRect(0, 0, w, h);
+
+  if (visMode === 'bars') {
+    pen.fillStyle = '#102415';
+    const gStep = Math.max(6, Math.round(8 * dpr)), lineH = Math.max(1, Math.round(dpr));
+    for (let y = gStep; y < h; y += gStep) pen.fillRect(0, y, w, lineH);
+    const padX = Math.round(4 * dpr), bw = (w - padX * 2) / BANDS;
+    const barW = Math.max(2, Math.floor(bw) - Math.max(2, Math.round(2 * dpr)));
+    const segStep = (h - padX * 2) / SEGS, segH = Math.max(2, Math.floor(segStep * 0.62)), capH = Math.max(2, Math.round(2 * dpr));
+    for (let i = 0; i < BANDS; i++) {
+      const x = Math.round(padX + i * bw), lit = Math.round(smoothBands[i] * SEGS);
+      for (let s = 0; s < lit; s++) {
+        pen.fillStyle = segColor(s, SEGS);
+        pen.fillRect(x, Math.round(h - padX - s * segStep) - segH, barW, segH);
+      }
+      if (peakCaps[i] > 0.02) {
+        pen.fillStyle = '#e8fff0';
+        pen.fillRect(x, Math.max(capH, Math.round(h - padX - Math.round(peakCaps[i] * (SEGS - 1)) * segStep)) - capH, barW, capH);
+      }
+    }
+  } else {
+    pen.strokeStyle = 'rgba(38, 120, 62, 0.28)';
+    pen.lineWidth = Math.max(1, dpr);
+    pen.beginPath(); pen.moveTo(0, h / 2); pen.lineTo(w, h / 2); pen.stroke();
+    pen.strokeStyle = muted ? '#3c4b41' : '#4dff75';
+    pen.lineWidth = Math.max(1.5, 1.8 * dpr);
+    pen.beginPath();
+    if (playing && !muted && analyser) {
+      analyser.getFloatTimeDomainData(timeData);
+      for (let i = 0; i < 512; i++) {
+        const x = i / 511 * w, y = h / 2 - timeData[i] * h * 0.45;
+        i ? pen.lineTo(x, y) : pen.moveTo(x, y);
+      }
+    } else {
+      const t = TRACKS[track], level = muted ? 0 : FLOOR + (1 - FLOOR) * usage / 100;
+      for (let x = 0; x <= w; x += 2) {
+        const y = h / 2 - Math.tanh(1.2 * wave(t, 2 * Math.PI * hz * 0.025 * x / w)) * level * h * 0.44;
+        x ? pen.lineTo(x, y) : pen.moveTo(x, y);
+      }
+    }
+    pen.stroke();
   }
-  pen.stroke();
+
+  const uw = vu.width, uh = vu.height, nVu = 24, sw = uw / nVu, padY = Math.max(1, Math.round(2 * dpr));
+  vuPen.fillStyle = '#07090d'; vuPen.fillRect(0, 0, uw, uh);
+  const avg = smoothBands.reduce((a, b) => a + b, 0) / BANDS;
+  const litVu = Math.round((muted ? 0 : Math.min(1, Math.max(avg * 1.45, usage / 100 * (playing ? 0.45 : 0.72)))) * nVu);
+  for (let i = 0; i < litVu; i++) {
+    vuPen.fillStyle = segColor(i, nVu);
+    vuPen.fillRect(Math.round(dpr + i * sw), padY, Math.max(2, Math.floor(sw - 2 * dpr)), Math.max(2, uh - padY * 2));
+  }
+
+  shadePen.fillStyle = '#050809'; shadePen.fillRect(0, 0, shadeBars.width, shadeBars.height);
+  for (let i = 0; i < 8; i++) {
+    const v = smoothBands[Math.min(BANDS - 1, Math.floor(i * BANDS / 8) + 1)], bh = Math.max(1, Math.round(v * 12));
+    shadePen.fillStyle = segColor(Math.round(v * 13), 14);
+    shadePen.fillRect(3 + i * 7.5, 13 - bh, 5, bh);
+  }
+  return bandsMoving;
 }
 
-// One loop eases usage and pitch, schedules drums, and redraws. It sleeps once everything settles.
+// One loop eases usage, pitch, and BPM, schedules drums, and redraws. It sleeps once everything settles.
 let frame = 0, last = 0;
-function wake() {
-  if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
-}
+const wake = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
 function tick(now) {
   const dt = Math.min(Math.max(now - last, 0), 100) / 1000;
   last = now;
+  if (autoLoad) {
+    const t = now / 1000;
+    target = Math.max(4, Math.min(98, 52 + 34 * Math.sin(t * 0.55) + 12 * Math.sin(t * 1.35 + 0.6)));
+    $('load').value = target.toFixed(1);
+    $('load').setAttribute('aria-valuetext', `${target.toFixed(1)}%, ${noteFor(target).name}`);
+    setText('load-out', `${target.toFixed(1)}%`);
+  }
   usage += (target - usage) * (1 - Math.exp(-dt / SMOOTH));
   if (Math.abs(target - usage) < 0.005) usage = target;
+  const targetBpm = BPM_MIN + (BPM_MAX - BPM_MIN) * usage / 100;
+  bpm += (targetBpm - bpm) * (1 - Math.exp(-dt / 0.28));
+  if (Math.abs(targetBpm - bpm) < 0.02) bpm = targetBpm;
   if (note !== noteFor(usage)) {
     note = noteFor(usage);
     if (ctx) for (const o of [a.osc, a.osc2]) o.frequency.setTargetAtTime(note.hz, ctx.currentTime, GLIDE);
   }
   hz += (note.hz - hz) * (1 - Math.exp(-dt / GLIDE));
   if (Math.abs(note.hz - hz) < 0.01) hz = note.hz;
-  if (playing) {
-    a.amp.gain.setTargetAtTime(VOLUME * (FLOOR + (1 - FLOOR) * usage / 100) * HALF, ctx.currentTime, 0.02);
-    if (drumsOn) scheduleDrums(dt);
+  if (playing && ctx) {
+    a.amp.gain.setTargetAtTime(masterVolume * (FLOOR + (1 - FLOOR) * usage / 100) * HALF, ctx.currentTime, 0.02);
+    if (drumsOn) scheduleDrums();
   }
-  render();
-  frame = playing || usage !== target || hz !== note.hz ? requestAnimationFrame(tick) : 0;
+  const bandsMoving = render();
+  frame = playing || autoLoad || usage !== target || hz !== note.hz || bpm !== targetBpm || bandsMoving
+    ? requestAnimationFrame(tick) : 0;
 }
 
 // ---- Controls ----
-$('play').disabled = !window.AudioContext;
-$('play').onclick = () => {
-  playing = !playing;
-  if (!ctx) build();
-  if (playing) ctx.resume();
-  else setTimeout(() => playing || ctx.suspend(), 150); // after the fade-out
-  a.out.gain.setTargetAtTime(+playing, ctx.currentTime, 0.02);
-  $('play').textContent = playing ? 'Stop' : 'Play';
+function setPlaying(next) {
+  if (!window.AudioContext) return;
+  playing = next;
+  if (playing && !ctx) build();
+  if (ctx) {
+    if (playing) ctx.resume();
+    else setTimeout(() => playing || ctx.suspend(), 150);
+    a.out.gain.setTargetAtTime(playing && !muted ? 1 : 0, ctx.currentTime, 0.02);
+  }
+  $('play').textContent = playing ? '❚❚ PLAYING' : '▶ PLAY';
+  $('shade-play').textContent = playing ? '❚❚' : '▶';
+  $('shade-play').classList.toggle('lit', playing);
   $('panel').toggleAttribute('data-playing', playing);
   wake();
-};
+}
+function toggleShade() {
+  shaded = !shaded;
+  $('winamp-deck').classList.toggle('shaded', shaded);
+  $('wa-shade').textContent = shaded ? '+' : '_';
+  $('shade-try').textContent = shaded ? 'Expand Deck +' : 'Try WindowShade _';
+  render();
+}
+function toggleMute() {
+  muted = !muted;
+  $('panel').toggleAttribute('data-muted', muted);
+  $('mute-btn').classList.toggle('amber', muted);
+  $('mute-btn').textContent = muted ? 'MUTED' : 'MUTE';
+  $('mute-btn').setAttribute('aria-pressed', String(muted));
+  $('shade-mute').classList.toggle('amber', muted);
+  if (ctx && playing) a.out.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.02);
+  wake();
+}
+function setVisMode(mode) {
+  visMode = mode;
+  $('mode-bars').classList.toggle('lit', mode === 'bars');
+  $('mode-bars').setAttribute('aria-pressed', String(mode === 'bars'));
+  $('mode-scope').classList.toggle('lit', mode === 'scope');
+  $('mode-scope').setAttribute('aria-pressed', String(mode === 'scope'));
+  render();
+}
+
+$('vol').value = String(Math.round(VOLUME * 100));
+for (const id of ['play', 'shade-play']) { $(id).disabled = !window.AudioContext; $(id).onclick = () => setPlaying(!playing); }
+for (const id of ['wa-shade', 'shade-try']) $(id).onclick = toggleShade;
+for (const id of ['mute-btn', 'shade-mute']) $(id).onclick = toggleMute;
+$('wa-close').onclick = () => playing && setPlaying(false);
+$('wa-titlebar').ondblclick = e => { if (!e.target.closest('button')) toggleShade(); };
+$('mode-bars').onclick = () => setVisMode('bars');
+$('mode-scope').onclick = () => setVisMode('scope');
+scope.onclick = () => setVisMode(visMode === 'bars' ? 'scope' : 'bars');
+$('drums-btn').onclick = () => { drumsOn = !drumsOn; $('drums-btn').classList.toggle('lit', drumsOn); $('drums-btn').setAttribute('aria-pressed', String(drumsOn)); wake(); };
+$('auto-load').onclick = () => { autoLoad = !autoLoad; $('auto-load').classList.toggle('amber', autoLoad); $('auto-load').setAttribute('aria-pressed', String(autoLoad)); wake(); };
 $('load').oninput = e => {
-  target = +e.target.value;
-  $('load-out').textContent = `${target.toFixed(1)}%`;
+  autoLoad = false; $('auto-load').classList.remove('amber'); $('auto-load').setAttribute('aria-pressed', 'false');
+  target = +e.target.value; setText('load-out', `${target.toFixed(1)}%`);
   e.target.setAttribute('aria-valuetext', `${target.toFixed(1)}%, ${noteFor(target).name}`);
   wake();
 };
+$('vol').oninput = e => { masterVolume = +e.target.value / 100; wake(); };
 $('tracks').onchange = e => { track = e.target.value; if (ctx) applyTrack(); wake(); };
-$('drums').onchange = e => { drumsOn = e.target.checked; wake(); };
-document.addEventListener('visibilitychange', () => playing && (document.hidden ? ctx.suspend() : ctx.resume()));
-new ResizeObserver(() => {
+document.addEventListener('visibilitychange', () => playing && ctx && (document.hidden ? ctx.suspend() : ctx.resume()));
+computeBands(true);
+const sizeCanvas = el => {
   const ratio = devicePixelRatio || 1;
-  scope.width = scope.clientWidth * ratio;
-  scope.height = scope.clientHeight * ratio;
-  render();
-}).observe(scope);
+  el.width = Math.max(1, Math.round(el.clientWidth * ratio));
+  el.height = Math.max(1, Math.round(el.clientHeight * ratio));
+};
+const ro = new ResizeObserver(() => { sizeCanvas(scope); sizeCanvas(vu); render(); });
+ro.observe(scope); ro.observe(vu);
 
 // Track list: two cycles of each timbre, drawn from the same harmonics the synth uses.
 for (const svg of document.querySelectorAll('[data-wave]')) {

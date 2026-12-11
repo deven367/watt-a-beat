@@ -30,7 +30,9 @@ def test_favicon_is_valid_svg() -> None:
 
 def test_widget_screenshot_exists_and_is_referenced() -> None:
     assert WIDGET_PNG.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-    assert 'src="./winamp-widget.png"' in _html()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/winamp-widget.png" in readme
+    assert 'id="winamp-deck"' in _html()
 
 
 def test_tracks_match_registry() -> None:

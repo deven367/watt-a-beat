@@ -96,6 +96,9 @@ def _make_fake_tk() -> SimpleNamespace:
         def lift(self) -> None:
             pass
 
+        def focus_force(self) -> None:
+            pass
+
         def pack(self, **_kwargs) -> None:
             self.packed = True
 
