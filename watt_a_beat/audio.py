@@ -145,6 +145,7 @@ class DroneSynth:
     smooth_ms: float = _SYNTH["smooth_ms"]
     scale: list[float] | None = None
 
+    _lifecycle: threading.Lock = field(default_factory=threading.Lock, init=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False)
     _target_hz: float = field(default=_ROOT_HZ, init=False)
     _current_hz: float = field(default=_ROOT_HZ, init=False)
@@ -307,30 +308,31 @@ class DroneSynth:
             return self._usage
 
     def start(self) -> None:
-        if self._stream is not None:
-            return
-        stream = sd.OutputStream(
-            samplerate=self.sample_rate,
-            channels=1,
-            dtype="float32",
-            blocksize=self.blocksize,
-            callback=self._callback,
-        )
-        try:
-            stream.start()
-        except BaseException:
-            stream.close()
-            raise
-        self._stream = stream
+        with self._lifecycle:
+            if self._stream is not None:
+                return
+            self._stream = sd.OutputStream(
+                samplerate=self.sample_rate,
+                channels=1,
+                dtype="float32",
+                blocksize=self.blocksize,
+                callback=self._callback,
+            )
+            try:
+                self._stream.start()
+            except BaseException:
+                stream, self._stream = self._stream, None
+                stream.close()
+                raise
 
     def stop(self) -> None:
-        if self._stream is not None:
-            stream = self._stream
-            self._stream = None
-            try:
-                stream.stop()
-            finally:
-                stream.close()
+        with self._lifecycle:
+            if self._stream is not None:
+                stream, self._stream = self._stream, None
+                try:
+                    stream.stop()
+                finally:
+                    stream.close()
 
     def _callback(
         self,
