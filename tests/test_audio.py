@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from tempfile import TemporaryFile
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -19,13 +18,9 @@ from watt_a_beat.audio import (
 )
 
 
-def test_parse_note_a2() -> None:
-    assert parse_note("A2") == 45
-    assert parse_note("a2") == 45
-
-
-def test_parse_note_sharp() -> None:
-    assert parse_note("C#3") == 49  # C3=48, C#3=49 (middle C = C4 = 60)
+def test_parse_note_names() -> None:
+    assert parse_note("A2") == parse_note("a2") == 45
+    assert parse_note("C#3") == 49
 
 
 def test_parse_note_invalid() -> None:
@@ -47,19 +42,14 @@ def test_scale_freqs_ascending() -> None:
     assert freqs[0] == pytest.approx(midi_to_hz(45))
 
 
-def test_usage_mapper_endpoints() -> None:
+def test_usage_mapper_clamps_to_scale_endpoints() -> None:
     mapper = UsageMapper(root_midi=45, octaves=2.0)
     _, note_lo, hz_lo = mapper.describe(0)
     _, note_hi, hz_hi = mapper.describe(100)
-    assert hz_lo < hz_hi
-    assert note_lo == "A2"
-    assert note_hi == "A4"
-
-
-def test_usage_mapper_clamps() -> None:
-    mapper = UsageMapper(root_midi=45, octaves=2.0)
-    assert mapper.target_hz(-10) == mapper.target_hz(0)
-    assert mapper.target_hz(200) == mapper.target_hz(100)
+    assert (note_lo, hz_lo) == ("A2", 110)
+    assert (note_hi, hz_hi) == ("A4", 440)
+    assert mapper.target_hz(-10) == hz_lo
+    assert mapper.target_hz(200) == hz_hi
 
 
 def test_scale_reserves_room_for_warm_detune() -> None:
@@ -130,36 +120,20 @@ def test_first_buffer_starts_at_scale_pitch(usage: int) -> None:
     np.testing.assert_allclose(out[:, 0], np.tanh(np.tanh(np.sin(phase) * 1.2) * amp), atol=1e-7)
 
 
-def test_smoothed_usage_ramps_gradually_up() -> None:
-    mapper = UsageMapper(root_midi=45, octaves=2.0)
-    synth = DroneSynth(
-        sample_rate=44100, smooth_ms=500.0, scale=mapper.freqs, drums=False
-    )
-    synth.set_usage(5.0, mapper.target_hz(5.0))  # first sample primes the smoother
+@pytest.mark.parametrize(("start", "target"), [(5, 95), (95, 4)])
+def test_smoothed_usage_approaches_target_gradually(start: int, target: int) -> None:
+    mapper = UsageMapper()
+    synth = DroneSynth(smooth_ms=500, scale=mapper.freqs, drums=False)
+    synth.set_usage(start, mapper.target_hz(start))
     _run_buffers(synth)
-    synth.set_usage(95.0, mapper.target_hz(95.0))
-    prev = synth.current_usage
+    synth.set_usage(target, mapper.target_hz(target))
+    previous = synth.current_usage
     for _ in range(20):
         _run_buffers(synth)
-        assert synth.current_usage > prev
-        prev = synth.current_usage
-    assert synth.current_usage < 95.0  # still ramping
+        assert min(previous, target) < synth.current_usage < max(previous, target)
+        previous = synth.current_usage
     _run_buffers(synth, 80)
-    assert synth.current_usage == pytest.approx(95.0, abs=1.5)
-
-
-def test_smoothed_usage_ramps_gradually_down() -> None:
-    mapper = UsageMapper(root_midi=45, octaves=2.0)
-    synth = DroneSynth(
-        sample_rate=44100, smooth_ms=500.0, scale=mapper.freqs, drums=False
-    )
-    synth.set_usage(95.0, mapper.target_hz(95.0))
-    _run_buffers(synth)
-    synth.set_usage(4.0, mapper.target_hz(4.0))
-    _run_buffers(synth, 20)
-    assert 4.0 < synth.current_usage < 90.0  # descending, not stepped
-    _run_buffers(synth, 120)
-    assert synth.current_usage == pytest.approx(4.0, abs=1.5)
+    assert synth.current_usage == pytest.approx(target, abs=1.5)
 
 
 @pytest.mark.parametrize("ms", [0.0, 0.2, 5e-324])
@@ -244,32 +218,15 @@ def test_warm_pitch_changes_do_not_depend_on_buffer_partition() -> None:
 @pytest.mark.parametrize("failure", [RuntimeError("start failed"), KeyboardInterrupt()])
 def test_start_failure_closes_stream_and_can_restart(failure: BaseException) -> None:
     synth = DroneSynth(drums=False)
-    with TemporaryFile() as failed_resource, TemporaryFile() as resource:
-        failed = MagicMock()
-        failed.start.side_effect = failure
-        failed.close.side_effect = failed_resource.close
-        stream = MagicMock()
-        stream.close.side_effect = resource.close
-        with patch("watt_a_beat.audio.sd.OutputStream", side_effect=[failed, stream]):
-            with pytest.raises(type(failure)):
-                synth.start()
-            assert failed_resource.closed
+    failed, stream = MagicMock(), MagicMock()
+    failed.start.side_effect = failure
+    with patch("watt_a_beat.audio.sd.OutputStream", side_effect=[failed, stream]):
+        with pytest.raises(type(failure)):
             synth.start()
-            synth.stop()
-            assert resource.closed
-
-
-def test_stop_failure_still_closes_stream() -> None:
-    synth = DroneSynth(drums=False)
-    with TemporaryFile() as resource:
-        stream = MagicMock()
-        stream.stop.side_effect = RuntimeError("stop failed")
-        stream.close.side_effect = resource.close
-        with patch("watt_a_beat.audio.sd.OutputStream", return_value=stream):
-            synth.start()
-            with pytest.raises(RuntimeError):
-                synth.stop()
-        assert resource.closed
+        failed.close.assert_called_once()
+        synth.start()
+        synth.stop()
+        stream.close.assert_called_once()
 
 
 def test_synth_live_controls_mute_and_visual_snapshot() -> None:

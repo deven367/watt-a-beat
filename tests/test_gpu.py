@@ -5,6 +5,7 @@ from __future__ import annotations
 import plistlib
 import subprocess
 import threading
+from collections.abc import Callable
 from unittest.mock import MagicMock, call, patch
 
 import pytest
@@ -30,18 +31,13 @@ GPU Power: 223 mW
 """
 
 
-def test_parse_active_residency() -> None:
-    assert parse_powermetrics_output(SAMPLE_OUTPUT) == pytest.approx(22.25)
-
-
-def test_parse_idle_fallback() -> None:
-    text = "GPU idle residency:  90.00%\n"
-    assert parse_powermetrics_output(text) == pytest.approx(10.0)
-
-
-def test_parse_clamps_high_values() -> None:
-    text = "GPU HW active residency: 150.0%\n"
-    assert parse_powermetrics_output(text) == 100.0
+@pytest.mark.parametrize(("text", "usage"), [
+    (SAMPLE_OUTPUT, 22.25),
+    ("GPU idle residency:  90.00%\n", 10.0),
+    ("GPU HW active residency: 150.0%\n", 100.0),
+])
+def test_parse_powermetrics_output(text: str, usage: float) -> None:
+    assert parse_powermetrics_output(text) == pytest.approx(usage)
 
 
 def test_parse_missing_raises() -> None:
@@ -88,37 +84,28 @@ def test_sample_once_exit_one_preserves_diagnostics() -> None:
     assert str(error.value) == "powermetrics failed (exit 1): unknown sampler: gpu_power invalid --root-path"
 
 
-def test_sample_once_missing_binary() -> None:
+@pytest.mark.parametrize(
+    ("sample", "failure", "message"),
+    [
+        (sample_once, FileNotFoundError(), "powermetrics not found"),
+        (sample_ioreg, FileNotFoundError(), "ioreg not found"),
+        (sample_nvidia_smi, FileNotFoundError(), "nvidia-smi not found.*NVIDIA driver.*PATH"),
+        (sample_once, PermissionError(), "Could not run powermetrics"),
+        (sample_ioreg, PermissionError(), "Could not run ioreg"),
+        (sample_nvidia_smi, PermissionError(), "Could not run nvidia-smi"),
+        (sample_once, subprocess.TimeoutExpired("powermetrics", 1), r"powermetrics timed out\."),
+        (sample_ioreg, subprocess.TimeoutExpired("ioreg", 5), r"ioreg timed out\."),
+        (sample_nvidia_smi, subprocess.TimeoutExpired("nvidia-smi", 5), r"nvidia-smi timed out\."),
+    ],
+)
+def test_sampler_command_errors(
+    sample: Callable[[], float], failure: Exception, message: str
+) -> None:
     with (
-        patch(
-            "watt_a_beat.gpu.subprocess.run",
-            side_effect=FileNotFoundError("powermetrics"),
-        ),
-        pytest.raises(GPUSampleError, match="not found"),
+        patch("watt_a_beat.gpu.subprocess.run", side_effect=failure),
+        pytest.raises(GPUSampleError, match=message),
     ):
-        sample_once()
-
-
-def test_sample_once_os_error() -> None:
-    with (
-        patch(
-            "watt_a_beat.gpu.subprocess.run",
-            side_effect=PermissionError("denied"),
-        ),
-        pytest.raises(GPUSampleError, match="Could not run powermetrics"),
-    ):
-        sample_once()
-
-
-def test_sample_once_timeout() -> None:
-    with (
-        patch(
-            "watt_a_beat.gpu.subprocess.run",
-            side_effect=subprocess.TimeoutExpired(cmd="powermetrics", timeout=1),
-        ),
-        pytest.raises(GPUSampleError, match="timed out"),
-    ):
-        sample_once()
+        sample()
 
 
 @pytest.mark.parametrize(
@@ -171,22 +158,6 @@ def test_sample_ioreg_success() -> None:
         assert sample_ioreg(timeout=2.5) == 41.0
 
     run.assert_called_once_with(cmd, capture_output=True, timeout=2.5, check=False)
-
-
-@pytest.mark.parametrize(
-    ("failure", "message"),
-    [
-        (FileNotFoundError("ioreg"), "ioreg not found"),
-        (PermissionError("denied"), "Could not run ioreg"),
-        (subprocess.TimeoutExpired("ioreg", 5.0), r"ioreg timed out\."),
-    ],
-)
-def test_sample_ioreg_cannot_run(failure: Exception, message: str) -> None:
-    with (
-        patch("watt_a_beat.gpu.subprocess.run", side_effect=failure),
-        pytest.raises(GPUSampleError, match=message),
-    ):
-        sample_ioreg()
 
 
 def test_sample_ioreg_exit_error() -> None:
@@ -259,22 +230,6 @@ def test_sample_nvidia_smi_success(
     run.assert_called_once_with(
         cmd, capture_output=True, text=True, timeout=expected_timeout, check=False
     )
-
-
-@pytest.mark.parametrize(
-    ("failure", "message"),
-    [
-        (FileNotFoundError("nvidia-smi"), "nvidia-smi not found.*NVIDIA driver.*PATH"),
-        (PermissionError("denied"), "Could not run nvidia-smi"),
-        (subprocess.TimeoutExpired("nvidia-smi", 5.0), r"nvidia-smi timed out\."),
-    ],
-)
-def test_sample_nvidia_smi_cannot_run(failure: Exception, message: str) -> None:
-    with (
-        patch("watt_a_beat.gpu.subprocess.run", side_effect=failure),
-        pytest.raises(GPUSampleError, match=message),
-    ):
-        sample_nvidia_smi()
 
 
 @pytest.mark.parametrize(
