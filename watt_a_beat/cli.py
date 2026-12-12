@@ -183,26 +183,21 @@ def choose_drums(explicit: bool | None) -> bool:
     return bool(answer)
 
 
-def _update_status(
+def _status_line(
     sampler: GPUSampler, synth: DroneSynth, mapper: UsageMapper
-) -> None:
+) -> str:
     raw_usage = sampler.usage
     err = sampler.error
     # Feed in the raw sample; the status line shows what is heard.
     synth.set_usage(raw_usage, mapper.target_hz(raw_usage))
     heard = synth.current_usage
-    _, note, hz = mapper.describe(heard)
-    active_track = synth.track_id
+    _, note, hz = mapper.describe(heard, hz=synth.current_hz)
+    status = f"[{synth.track_id}] GPU {heard:5.1f}% → {note} ({hz:6.1f} Hz)"
     if synth.drums_enabled:
-        status = (
-            f"\r[{active_track}] GPU {heard:5.1f}% → {note} "
-            f"({hz:6.1f} Hz)  drums {synth.drum_bpm:5.1f} BPM"
-        )
-    else:
-        status = f"\r[{active_track}] GPU {heard:5.1f}% → {note} ({hz:6.1f} Hz)"
+        status += f"  drums {synth.drum_bpm:5.1f} BPM"
     if err:
         status += f"  [{err}]"
-    print(status, end="", flush=True)
+    return status
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -269,6 +264,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Track: {preset.label} ({preset.id})")
     print(f"Drums: {'on' if drums_on else 'off'}")
     print(f"watt-a-beat: sampling {sampler.backend_description}…")
+    previous_width = 0
+
+    def update_status() -> None:
+        nonlocal previous_width
+        line = _status_line(sampler, synth, mapper)
+        print("\r" + line.ljust(previous_width), end="", flush=True)
+        previous_width = len(line)
+
     running = False
     try:
         try:
@@ -294,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
                     synth=synth,
                     mapper=mapper,
                     sampler=sampler,
-                    on_tick=lambda: _update_status(sampler, synth, mapper),
+                    on_tick=update_status,
                 )
             except RuntimeError as exc:
                 print(f"error: {exc}", file=sys.stderr)
@@ -303,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("Humming — Ctrl+C to stop.")
             while True:
-                _update_status(sampler, synth, mapper)
+                update_status()
                 time.sleep(0.1)
     except KeyboardInterrupt:
         if not running:

@@ -141,6 +141,7 @@ def test_main_runs_until_interrupt(capsys: pytest.CaptureFixture[str]) -> None:
     fake_sampler.backend_description = "NVIDIA GPU via nvidia-smi"
     fake_synth = MagicMock()
     fake_synth.drum_bpm = 96.0
+    fake_synth.current_hz = 168.0
     fake_synth.current_usage = 12.5
     fake_synth.track_id = "warm"
     fake_synth.drums_enabled = True
@@ -243,6 +244,7 @@ def test_main_gui_runs_widget_and_cleans_up(capsys: pytest.CaptureFixture[str]) 
     fake_sampler.backend_description = "macOS GPU via ioreg"
     fake_synth = MagicMock()
     fake_synth.drum_bpm = 91.0
+    fake_synth.current_hz = 168.0
     fake_synth.current_usage = 25.0
     fake_synth.track_id = "hum"
     fake_synth.drums_enabled = True
@@ -305,3 +307,25 @@ def test_audio_starts_primed_at_initial_gpu_reading() -> None:
     ):
         assert main(["--root", "C4", "--track", "hum", "--no-drums"]) == 130
     stream.start.assert_called_once()
+
+
+def test_status_shows_gliding_pitch_and_erases_old_error(capsys) -> None:
+    sampler = MagicMock(usage=100, error="powermetrics timed out.")
+    synth = MagicMock(current_usage=100, current_hz=168, track_id="hum", drums_enabled=False)
+
+    def recover_then_stop(_seconds):
+        if sampler.error is None:
+            raise KeyboardInterrupt
+        sampler.error = None
+
+    with (
+        patch("watt_a_beat.cli.GPUSampler", return_value=sampler),
+        patch("watt_a_beat.cli.DroneSynth", return_value=synth),
+        patch("watt_a_beat.cli.time.sleep", side_effect=recover_then_stop),
+    ):
+        assert main(["--track", "hum", "--no-drums", "--smooth", "0"]) == 0
+    _, failed, recovered = capsys.readouterr().out.split("\r")
+    recovered = recovered.split("\n")[0]
+    assert failed.endswith("[powermetrics timed out.]")
+    assert recovered.rstrip() == "[hum] GPU 100.0% → E3 ( 168.0 Hz)"
+    assert len(recovered) == len(failed)
