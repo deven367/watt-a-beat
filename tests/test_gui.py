@@ -185,6 +185,14 @@ def test_winamp_widget_ticks_modes_controls_and_shade() -> None:
         on_tick.assert_called_once()
         assert widget.root.after_calls
 
+        # The note and frequency should agree even mid-glide.
+        snap = synth.visual_snapshot()
+        snap.update(usage=100, hz=168)
+        with patch.object(synth, "visual_snapshot", return_value=snap):
+            widget._tick()
+        assert widget._note_lbl.config["text"] == "E3"
+        assert widget._hz_lbl.config["text"] == "168Hz"
+
         # Switch to SCOPE mode and tick
         widget.cycle_mode()
         assert widget._mode == "scope"

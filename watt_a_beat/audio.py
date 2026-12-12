@@ -104,8 +104,12 @@ class UsageMapper:
         index = int(round((usage / 100.0) * (len(self.freqs) - 1)))
         return self.freqs[index]
 
-    def describe(self, usage_pct: float) -> tuple[float, str, float]:
-        hz = self.target_hz(usage_pct)
+    def describe(
+        self, usage_pct: float, *, hz: float | None = None
+    ) -> tuple[float, str, float]:
+        """Name the heard pitch during a glide, or the scale target by default."""
+        if hz is None:
+            hz = self.target_hz(usage_pct)
         midi = int(round(hz_to_midi(hz)))
         return usage_pct, midi_to_name(midi), hz
 

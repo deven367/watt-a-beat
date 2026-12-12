@@ -699,7 +699,7 @@ class WinampWidget:
         raw_bands: list[float] = snap["bands"]  # type: ignore[assignment]
         scope: list[float] = snap["scope"]  # type: ignore[assignment]
         err = self._sampler.error
-        _, note, _ = self._mapper.describe(usage)
+        _, note, _ = self._mapper.describe(usage, hz=hz)
 
         levels, peaks = self._tracker.update(raw_bands, muted=muted)
 
