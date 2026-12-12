@@ -286,15 +286,22 @@ class DroneSynth:
             "scope": scope,
         }
 
+    def _pitch_for_usage(self, usage: float, fallback: float) -> float:
+        if self._scale is None:
+            return fallback
+        index = round(usage / 100.0 * (len(self._scale) - 1))
+        return float(self._scale[index])
+
     def set_usage(self, usage_pct: float, target_hz: float) -> None:
         with self._lock:
             usage = max(0.0, min(100.0, usage_pct))
+            self._target_usage = usage
+            self._target_hz = max(20.0, target_hz)
             if not self._primed:
                 # Adopt the first real sample without an artificial ramp.
                 self._usage = usage
+                self._current_hz = self._pitch_for_usage(usage, self._target_hz)
                 self._primed = True
-            self._target_usage = usage
-            self._target_hz = max(20.0, target_hz)
 
     @property
     def current_hz(self) -> float:
@@ -349,7 +356,6 @@ class DroneSynth:
             sample_index = self._sample_index
             track_id = self._track_id
             drums = self._drums
-            scale = self._scale
             volume = self.volume
             muted = self._muted
 
@@ -364,13 +370,7 @@ class DroneSynth:
 
         # With a scale, the pitch target follows the *smoothed* usage so
         # big jumps walk the scale gradually.
-        if scale is not None and scale.size:
-            idx = int(
-                np.clip(
-                    np.rint(usage / 100.0 * (scale.size - 1)), 0, scale.size - 1
-                )
-            )
-            target_hz = float(scale[idx])
+        target_hz = self._pitch_for_usage(usage, target_hz)
 
         # Exponential approach toward target frequency each sample.
         # alpha ≈ 1 - exp(-dt / tau); tau = glide_ms.
