@@ -72,7 +72,7 @@ uv run python -m watt_a_beat
 | `--root NOTE` | `A2` | Root of the minor pentatonic (e.g. `C3`) |
 | `--octaves N` | `2.0` | Positive scale span in octaves |
 | `--volume V` | `0.25` | Peak volume in `(0, 1]` |
-| `--glide MS` | `120` | Nonnegative portamento time constant |
+| `--glide MS` | `120` | Portamento time constant in ms, `0` disables glide |
 | `--smooth MS` | `500` | Nonnegative usage smoothing time constant; `0` disables |
 | `--track NAME` | *(dropdown)* | Timbre: `hum`, `warm`, `buzz`, `pulse`, `glass` |
 | `--drums` / `--no-drums` | *(ask / on)* | Procedural kick/snare/hats under the drone |

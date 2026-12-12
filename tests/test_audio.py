@@ -162,6 +162,17 @@ def test_smoothed_usage_ramps_gradually_down() -> None:
     assert synth.current_usage == pytest.approx(4.0, abs=1.5)
 
 
+@pytest.mark.parametrize("ms", [0.0, 0.2, 5e-324])
+def test_first_sample_respects_short_glide_and_smoothing(ms: float) -> None:
+    synth = DroneSynth(glide_ms=ms, smooth_ms=ms, drums=False)
+    synth.set_usage(0, 110)
+    synth.set_usage(100, 440)
+    synth._callback(np.empty((1, 1), dtype=np.float32), 1, None, None)
+    decay = np.exp(-1 / (synth.sample_rate * 0.0002)) if ms == 0.2 else 0
+    assert synth.current_hz == pytest.approx(440 - 330 * decay)
+    assert synth.current_usage == pytest.approx(100 * (1 - decay))
+
+
 def test_zero_smoothing_is_passthrough() -> None:
     mapper = UsageMapper(root_midi=45, octaves=2.0)
     synth = DroneSynth(

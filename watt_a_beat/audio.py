@@ -363,9 +363,10 @@ class DroneSynth:
 
         # Ease the usage signal toward the latest sample so pitch, volume,
         # and drums all ramp up *and* down instead of stepping.
+        # Keep time in milliseconds so tiny positive settings don't round to zero.
+        step_ms = 1000.0 / self.sample_rate
         if self.smooth_ms > 0.0:
-            tau_usage = max(1e-3, self.smooth_ms / 1000.0)
-            alpha_usage = 1.0 - math.exp(-(frames / self.sample_rate) / tau_usage)
+            alpha_usage = -math.expm1(-frames * step_ms / self.smooth_ms)
             usage += (target_usage - usage) * alpha_usage
         else:
             usage = target_usage
@@ -374,19 +375,17 @@ class DroneSynth:
         # big jumps walk the scale gradually.
         target_hz = self._pitch_for_usage(usage, target_hz)
 
-        # Exponential approach toward target frequency each sample.
-        # alpha ≈ 1 - exp(-dt / tau); tau = glide_ms.
-        tau = max(1e-3, self.glide_ms / 1000.0)
-        dt = 1.0 / self.sample_rate
-        alpha = 1.0 - math.exp(-dt / tau)
-        decay = 1.0 - alpha
+        if self.glide_ms > 0.0:
+            decay = math.exp(-step_ms / self.glide_ms)
+            steps = np.arange(1, frames + 1, dtype=np.float64)
+            hz = target_hz + (current_hz - target_hz) * (decay**steps)
+        else:
+            hz = np.full(frames, target_hz, dtype=np.float64)
 
         amp = volume * (
             self.volume_floor + (1.0 - self.volume_floor) * (usage / 100.0)
         )
 
-        steps = np.arange(1, frames + 1, dtype=np.float64)
-        hz = target_hz + (current_hz - target_hz) * (decay**steps)
         phase_inc = 2.0 * math.pi * hz / self.sample_rate
         phase_steps = np.cumsum(phase_inc)
         phases = phase + phase_steps
