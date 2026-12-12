@@ -41,8 +41,8 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 - `apple` (`ioreg`): no root required; queries `ioreg -r -d 1 -c IOAccelerator -a` (XML plist parsed via `plistlib`), reads `PerformanceStatistics["Device Utilization %"]` (fallback `"GPU Activity(%)"`), and takes `max` across accelerator entries
 - `powermetrics`: opt-in (`--backend powermetrics`); must run as root; without sudo it prints `powermetrics must be invoked as the superuser`. Suggest `sudo uv run watt-a-beat --backend powermetrics` only for privilege errors. Preserve other diagnostics on one line. Parse `GPU HW active residency: X.XX%` first; fall back to `100 - GPU idle residency`
 - `nvidia` (`nvidia-smi`): no root required; queries `nvidia-smi [--id=<gpu>] --query-gpu=utilization.gpu --format=csv,noheader,nounits`, skips unavailable entries (`[N/A]` / `[Not Supported]`), and takes `max` across visible GPUs. Multi-line stderr/stdout errors are whitespace-flattened so the `\r` status line never wraps
-- `GPUSampler._run()` uniformly paces iterations via `self._stop.wait(max(0.01, interval_s - elapsed))`, which yields `0.01` s after blocking `powermetrics` calls and paces fast `ioreg` / `nvidia-smi` queries to `--interval` while waking immediately on `stop()`
-- Sampler shutdown retains and joins its worker until the in-flight sample finishes or reaches its bounded subprocess timeout; restarting clears the stop event before launching a new worker.
+- `GPUSampler._run()` uniformly paces iterations via `stop.wait(max(0.01, interval_s - elapsed))`, which yields `0.01` s after blocking `powermetrics` calls and paces fast `ioreg` / `nvidia-smi` queries to `--interval` while waking immediately on `stop()`
+- Sampler shutdown retains and joins its worker until the in-flight sample finishes or reaches its bounded subprocess timeout; each worker gets a fresh stop event so a restart cannot revive a delayed launch after Ctrl+C.
 
 ## Conventions
 
