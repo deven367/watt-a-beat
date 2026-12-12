@@ -70,7 +70,7 @@ uv run python -m watt_a_beat
 | `--gpu ID` | *(all)* | NVIDIA GPU index, UUID, PCI bus ID, or comma-separated list (default: busiest GPU visible to `nvidia-smi`) |
 | `--interval MS` | `500` | GPU sample interval; at least `100` ms |
 | `--root NOTE` | `A2` | Root of the minor pentatonic (e.g. `C3`) |
-| `--octaves N` | `2.0` | Positive scale span in octaves |
+| `--octaves N` | `2.0` | Positive span in octaves. All notes including warm detuning must stay below 22,050 Hz. |
 | `--volume V` | `0.25` | Peak volume in `(0, 1]` |
 | `--glide MS` | `120` | Portamento time constant in ms, `0` disables glide |
 | `--smooth MS` | `500` | Nonnegative usage smoothing time constant; `0` disables |

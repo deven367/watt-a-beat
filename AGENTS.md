@@ -23,17 +23,19 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 - `drums.py` — `DrumMachine`: synthesized kick/snare/hat, 16-step patterns, BPM ~72–148 from usage, denser hits when busy
 - `cli.py` — argparse flags, `questionary` prompts (track dropdown, drums confirm; both skipped when non-TTY or explicit flag → defaults `hum` + drums on), main loop, status line (usage %, note, Hz, drum BPM)
 - `docs/` — static landing page (`index.html`, featuring the merged interactive Web Audio Winamp Classic Deck audition), SVG favicon (`favicon.svg`), and `winamp-widget.png` (used by `README.md`), GitHub Pages ready
-- `tests/` — `test_gpu.py`, `test_audio.py`, `test_drums.py`, `test_tracks.py`, `test_cli.py`, `test_gui.py`, `test_docs.py`
+- `tests/` — `test_gpu.py`, `test_audio.py`, `test_drums.py`, `test_tracks.py`, `test_cli.py`, `test_lifecycle.py`, `test_gui.py`, `test_docs.py`
 
 ## Invariants
 
 - The audio callback must stay vectorized (`numpy`) — a per-sample Python loop underruns easily with `sounddevice`. Soft-clip additive waves with `tanh`
 - Sampler runs on a background thread; the callback only reads the latest state under the synth's lock
-- Audio streams close on failed starts and failed stops; CLI cleanup covers sampler and synth during startup interrupts and shutdown errors.
+- Separate lifecycle locks serialize sampler and stream startup and shutdown. Keep the callback lock free of stream I/O and thread joins. Audio streams close even if startup or shutdown fails.
+- Validate scale notes including the warm detune below Nyquist before sampling. Mask additive harmonics at or above Nyquist per sample during glides.
 - The `warm` timbre keeps independent primary and detuned oscillator phases across buffers, including pitch changes.
 - `import sounddevice` in `audio.py` is at module level, so **tests also need PortAudio** (bundled on macOS/Windows; system PortAudio package required on Linux — CI uses `macos-latest`)
 - Drum hits are scheduled by step boundary, not per sample; one-shots carry tails across buffers, mixing carried voices before queueing new hits.
-- Usage smoothing: `DroneSynth` eases `_usage` toward `_target_usage` each buffer (`--smooth` ms, default 500, `0` = passthrough); the first sample snaps (no artificial attack). With `scale` passed in, the pitch target derives from the *smoothed* usage; the `set_usage` hz argument is only a fallback when `scale` is `None`. The status line shows `synth.current_usage` (what is heard), not `sampler.usage`
+- Prime usage and pitch before starting PortAudio. With a scale, derive pitch from smoothed usage. The supplied Hz value is the fallback without a scale. Both `--smooth` and `--glide` accept fractional milliseconds, with zero disabling the respective easing.
+- The CLI shows `synth.current_usage` and names the note from `synth.current_hz`. Pad shorter redraws to clear old errors. The widget uses the pitch in its visual snapshot.
 
 ## GPU sampling
 
@@ -64,4 +66,4 @@ Python CLI that hums a continuous musical drone pitched from GPU usage (Apple Si
 
 - Bump `version` in `pyproject.toml`, `__version__` in `watt_a_beat/__init__.py`, and the tag together: `vX.Y.Z` — minor for features, patch for fixes — tagging the current `main`
 - Create with `gh release create vX.Y.Z --title "watt-a-beat vX.Y.Z" --notes-file <notes>`; write notes by hand (features, requirements, install & run) rather than `--generate-notes` (publishing the release triggers `.github/workflows/publish.yml`)
-- Latest: `v0.5.0` (2026-12-10) — zero-dependency frameless always-on-top `tkinter` Winamp Classic Deck floating widget (`--gui`) with live `BARS`/`SCOPE`, synth controls, and WindowShade mini-bar
+- Latest release is `v0.5.1` (2026-12-12), with startup, pitch, timing, status and GPU diagnostic fixes.
