@@ -88,7 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=synth["glide_ms"],
         metavar="MS",
-        help="portamento time constant in milliseconds (default: %(default)g)",
+        help="portamento in milliseconds, 0 disables glide (default: %(default)g)",
     )
     parser.add_argument(
         "--smooth",
