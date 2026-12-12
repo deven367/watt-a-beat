@@ -302,9 +302,10 @@ class GPUSampler:
             with self._lock:
                 self._usage = usage
                 self._error = None
-            self._stop.clear()
+            # A delayed launch after Ctrl+C must keep its own stop signal.
+            self._stop = threading.Event()
             self._thread = threading.Thread(
-                target=self._run_if_current, name="gpu-sampler", daemon=True
+                target=self._run, args=(self._stop,), name="gpu-sampler", daemon=True
             )
             try:
                 self._thread.start()
@@ -322,14 +323,9 @@ class GPUSampler:
             self._thread.join()
         self._thread = None
 
-    def _run_if_current(self) -> None:
-        # An interrupted Thread.start() can finish after a later restart.
-        if threading.current_thread() is self._thread:
-            self._run()
-
-    def _run(self) -> None:
+    def _run(self, stop: threading.Event) -> None:
         interval_s = self.interval_ms / 1000.0
-        while not self._stop.is_set():
+        while not stop.is_set():
             started = time.monotonic()
             try:
                 usage = self._backend.sample(self.interval_ms, self.gpu)
@@ -339,11 +335,11 @@ class GPUSampler:
                         str(exc) if isinstance(exc, GPUSampleError)
                         else f"Unexpected sampler error: {exc}"
                     )
-                self._stop.wait(1.0)
+                stop.wait(1.0)
                 continue
 
             with self._lock:
                 self._usage = usage
                 self._error = None
             delay = max(0.01, interval_s - (time.monotonic() - started))
-            self._stop.wait(delay)
+            stop.wait(delay)

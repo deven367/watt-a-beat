@@ -173,6 +173,17 @@ def test_first_sample_respects_short_glide_and_smoothing(ms: float) -> None:
     assert synth.current_usage == pytest.approx(100 * (1 - decay))
 
 
+def test_zero_glide_jumps_on_first_sample_and_stays_on_pitch() -> None:
+    synth = DroneSynth(glide_ms=0, drums=False, volume=1)
+    synth.set_usage(100, 110)
+    synth.set_usage(100, 440)
+    out = np.empty((64, 1), dtype=np.float32)
+    for block in np.split(out, 2):
+        synth._callback(block, len(block), None, None)
+    phases = 2 * np.pi * 440 * np.arange(1, len(out) + 1) / synth.sample_rate
+    np.testing.assert_allclose(out[:, 0], np.tanh(np.tanh(np.sin(phases) * 1.2)), atol=1e-7)
+
+
 def test_zero_smoothing_is_passthrough() -> None:
     mapper = UsageMapper(root_midi=45, octaves=2.0)
     synth = DroneSynth(

@@ -34,7 +34,7 @@ def test_overlapping_startup(device: str, operation: str) -> None:
     with (
         patch("watt_a_beat.audio.sd.OutputStream", side_effect=open_resource) as audio,
         patch("watt_a_beat.gpu.sample_ioreg", side_effect=open_resource) as sample,
-        patch.object(sampler, "_run", side_effect=sampler._stop.wait) as worker,
+        patch.object(sampler, "_run", side_effect=threading.Event.wait) as worker,
         ThreadPoolExecutor(max_workers=2) as pool,
     ):
         try:
@@ -74,18 +74,19 @@ def test_interrupted_worker_cannot_run_after_restart() -> None:
     delayed.start.side_effect = KeyboardInterrupt
     delayed.is_alive.return_value = False
     with (
-        patch("watt_a_beat.gpu.sample_ioreg", return_value=25),
+        patch("watt_a_beat.gpu.sample_ioreg", return_value=25) as sample,
         patch("watt_a_beat.gpu.threading.Thread", side_effect=[delayed, MagicMock()]) as thread,
-        patch.object(sampler, "_run") as run,
     ):
         with pytest.raises(KeyboardInterrupt):
             sampler.start()
         delayed.join.assert_not_called()
-        launch = thread.call_args.kwargs["target"]
+        launch = thread.call_args.kwargs
         sampler.start()
-        with patch("threading.current_thread", return_value=delayed):
-            launch()
-        run.assert_not_called()
+        assert launch["args"][0].is_set()
+        assert not sampler._stop.is_set()
+        sample.reset_mock()
+        launch["target"](*launch["args"])
+        sample.assert_not_called()
         sampler.stop()
 
 

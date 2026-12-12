@@ -376,6 +376,7 @@ def test_sampler_nvidia_start_probes_selected_gpu() -> None:
 def test_sampler_paces_background_samples(elapsed: float, delay: float) -> None:
     sampler = GPUSampler(interval_ms=500, backend="nvidia", gpu="0")
     now = 10.0
+    stop = MagicMock()
 
     def fake_sample(*, gpu: str | None = None) -> float:
         nonlocal now
@@ -384,12 +385,11 @@ def test_sampler_paces_background_samples(elapsed: float, delay: float) -> None:
         return 42.0
 
     with (
-        patch.object(sampler, "_stop") as stop,
         patch("watt_a_beat.gpu.sample_nvidia_smi", side_effect=fake_sample) as sample,
         patch("watt_a_beat.gpu.time.monotonic", side_effect=lambda: now),
     ):
         stop.is_set.side_effect = [False, True]
-        sampler._run()
+        sampler._run(stop)
 
     sample.assert_called_once_with(gpu="0")
     stop.wait.assert_called_once_with(pytest.approx(delay))
@@ -406,6 +406,7 @@ def test_sampler_paces_background_samples(elapsed: float, delay: float) -> None:
 def test_sampler_error_backoff_and_recovery(failure: Exception, message: str) -> None:
     sampler = GPUSampler(interval_ms=500, backend="powermetrics")
     now = 10.0
+    stop = MagicMock()
 
     def fake_sample(_interval_ms: int) -> float:
         nonlocal now
@@ -416,14 +417,13 @@ def test_sampler_error_backoff_and_recovery(failure: Exception, message: str) ->
         return 50.0
 
     with (
-        patch.object(sampler, "_stop") as stop,
         patch("watt_a_beat.gpu.sample_once", side_effect=fake_sample),
         patch("watt_a_beat.gpu.time.monotonic", side_effect=lambda: now),
     ):
         stop.is_set.side_effect = [False, False, True]
         errors = []
         stop.wait.side_effect = lambda _: errors.append(sampler.error)
-        sampler._run()
+        sampler._run(stop)
 
     assert stop.wait.call_args_list == [call(1.0), call(0.01)]
     assert errors == [message, None]
