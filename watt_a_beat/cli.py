@@ -277,6 +277,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {exc}", file=sys.stderr)
             return 1
 
+        # PortAudio can invoke the first callback inside start().
+        initial_usage = sampler.usage
+        synth.set_usage(initial_usage, mapper.target_hz(initial_usage))
         try:
             synth.start()
         except Exception as exc:  # noqa: BLE001

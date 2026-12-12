@@ -115,6 +115,21 @@ def _run_buffers(synth: DroneSynth, count: int = 1) -> None:
         synth._callback(out, 1024, None, None)
 
 
+@pytest.mark.parametrize("usage", [0, 80])
+def test_first_buffer_starts_at_scale_pitch(usage: int) -> None:
+    mapper = UsageMapper(root_midi=parse_note("C4"))
+    synth = DroneSynth(scale=mapper.freqs, drums=False)
+    synth.set_usage(usage, 110)  # With a scale, the fallback pitch is ignored.
+    hz = mapper.target_hz(usage)
+    out = np.empty((32, 1), dtype=np.float32)
+    synth._callback(out, len(out), None, None)
+    assert synth.current_usage == usage
+    assert synth.current_hz == hz
+    phase = 2 * np.pi * hz * np.arange(1, len(out) + 1) / synth.sample_rate
+    amp = synth.volume * (synth.volume_floor + (1 - synth.volume_floor) * usage / 100)
+    np.testing.assert_allclose(out[:, 0], np.tanh(np.tanh(np.sin(phase) * 1.2) * amp), atol=1e-7)
+
+
 def test_smoothed_usage_ramps_gradually_up() -> None:
     mapper = UsageMapper(root_midi=45, octaves=2.0)
     synth = DroneSynth(

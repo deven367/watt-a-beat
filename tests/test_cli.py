@@ -261,7 +261,7 @@ def test_main_gui_runs_widget_and_cleans_up(capsys: pytest.CaptureFixture[str]) 
 
     assert code == 0
     launcher.assert_called_once()
-    fake_synth.set_usage.assert_called_once()
+    assert fake_synth.set_usage.call_count == 2  # priming and the first GUI tick
     fake_synth.stop.assert_called_once_with()
     fake_sampler.stop.assert_called_once_with()
     assert "close the widget" in capsys.readouterr().out
@@ -269,6 +269,7 @@ def test_main_gui_runs_widget_and_cleans_up(capsys: pytest.CaptureFixture[str]) 
 
 def test_main_gui_startup_error_cleans_up(capsys: pytest.CaptureFixture[str]) -> None:
     fake_sampler = MagicMock()
+    fake_sampler.usage = 25.0
     fake_sampler.backend_description = "macOS GPU via ioreg"
     fake_synth = MagicMock()
 
@@ -283,3 +284,24 @@ def test_main_gui_startup_error_cleans_up(capsys: pytest.CaptureFixture[str]) ->
     fake_synth.stop.assert_called_once_with()
     fake_sampler.stop.assert_called_once_with()
     assert "no display" in capsys.readouterr().err
+
+
+def test_audio_starts_primed_at_initial_gpu_reading() -> None:
+    sampler = MagicMock(usage=80.0)
+    stream = MagicMock()
+    synth = DroneSynth(drums=False)
+
+    def start():
+        sampler.start.assert_called_once()
+        assert synth.current_usage == 80
+        assert synth.current_hz == pytest.approx(783.9909)
+        raise KeyboardInterrupt
+
+    stream.start.side_effect = start
+    with (
+        patch("watt_a_beat.cli.GPUSampler", return_value=sampler),
+        patch("watt_a_beat.cli.DroneSynth", return_value=synth),
+        patch("watt_a_beat.audio.sd.OutputStream", return_value=stream),
+    ):
+        assert main(["--root", "C4", "--track", "hum", "--no-drums"]) == 130
+    stream.start.assert_called_once()
