@@ -169,7 +169,8 @@ def test_main_runs_until_interrupt(capsys: pytest.CaptureFixture[str]) -> None:
         for option in ("octaves", "glide", "smooth", "volume", "drum-level")
         for value in ("nan", "inf", "-inf")
     ]
-    + [("glide", "-1"), ("octaves", "1e308")],
+    + [("glide", "-1"), ("root", "G9")]
+    + [("octaves", span) for span in ("1e308", "1020", "8")],
 )
 def test_main_rejects_invalid_numeric_values(option: str, value: str) -> None:
     with patch("watt_a_beat.cli.GPUSampler", side_effect=AssertionError("runtime started")):

@@ -13,6 +13,7 @@ from watt_a_beat.drums import DrumMachine
 from watt_a_beat.spec import SPEC
 from watt_a_beat.tracks import DEFAULT_TRACK, resolve_track
 
+_SAMPLE_RATE = 44100
 _SCALE = SPEC["scale"]
 _SYNTH = SPEC["synth"]
 _DETUNE_RATIO = _SYNTH["detune_ratio"]
@@ -62,6 +63,7 @@ def parse_note(note: str) -> int:
 def build_scale_freqs(
     root_midi: int = _SCALE["root_midi"],
     octaves: float = _SCALE["octaves"],
+    sample_rate: int = _SAMPLE_RATE,
 ) -> list[float]:
     """Build ascending minor-pentatonic frequencies from root across octaves."""
     max_midi = root_midi + int(12 * octaves)
@@ -73,7 +75,11 @@ def build_scale_freqs(
         midi = root_midi + octave_offset + interval
         if midi > max_midi:
             break
-        freqs.append(midi_to_hz(midi))
+        hz = midi_to_hz(midi)
+        # The widget can switch to warm at any time.
+        if not 0 < hz * _DETUNE_RATIO < sample_rate / 2:
+            raise ValueError("--root and --octaves exceed the supported frequency range")
+        freqs.append(hz)
         degree += 1
     if not freqs:
         freqs.append(midi_to_hz(root_midi))
@@ -104,48 +110,23 @@ class UsageMapper:
         return usage_pct, midi_to_name(midi), hz
 
 
-def _render_hum(phases: np.ndarray, _t: np.ndarray) -> np.ndarray:
-    return np.sin(phases)
-
-
-def _render_warm(phases: np.ndarray, detuned_phases: np.ndarray) -> np.ndarray:
-    return 0.55 * np.sin(phases) + 0.45 * np.sin(detuned_phases)
-
-
-def _render_buzz(phases: np.ndarray, _t: np.ndarray) -> np.ndarray:
-    # Soft saw: band-limited-ish additive series.
-    wave = np.zeros_like(phases)
-    for n in range(1, 9):
-        wave += np.sin(n * phases) / n
-    return wave * (2.0 / math.pi)
-
-
-def _render_pulse(phases: np.ndarray, _t: np.ndarray) -> np.ndarray:
-    # Soft square from odd harmonics.
-    wave = np.zeros_like(phases)
-    for k in range(4):
-        n = 2 * k + 1
-        wave += np.sin(n * phases) / n
-    return wave * (4.0 / math.pi) * 0.55
-
-
-def _render_glass(phases: np.ndarray, t: np.ndarray) -> np.ndarray:
-    shimmer = 1.0 + 0.08 * np.sin(2.0 * math.pi * _SHIMMER_HZ * t)
-    wave = (
-        0.7 * np.sin(phases)
-        + 0.22 * np.sin(3.0 * phases)
-        + 0.08 * np.sin(5.0 * phases)
-    )
-    return wave * shimmer
-
-
-_RENDERERS = {
-    "hum": _render_hum,
-    "warm": _render_warm,
-    "buzz": _render_buzz,
-    "pulse": _render_pulse,
-    "glass": _render_glass,
+_PARTIALS = {
+    "buzz": tuple((n, 2 / (math.pi * n)) for n in range(1, 9)),
+    "pulse": tuple((n, 0.55 * 4 / (math.pi * n)) for n in range(1, 8, 2)),
+    "glass": ((1, 0.7), (3, 0.22), (5, 0.08)),
 }
+
+
+def _render_additive(
+    track: str, phases: np.ndarray, hz: np.ndarray, nyquist: float
+) -> np.ndarray:
+    wave = np.zeros_like(phases)
+    for n, gain in _PARTIALS[track]:
+        # A glide can cross a partial's cutoff within a single buffer.
+        wave += np.where(n * hz < nyquist, gain * np.sin(n * phases), 0.0)
+    return wave
+
+
 _ROOT_HZ = midi_to_hz(_SCALE["root_midi"])
 
 
@@ -153,7 +134,7 @@ _ROOT_HZ = midi_to_hz(_SCALE["root_midi"])
 class DroneSynth:
     """Streaming drone with portamento, usage smoothing, and track timbres."""
 
-    sample_rate: int = 44100
+    sample_rate: int = _SAMPLE_RATE
     volume: float = _SYNTH["volume"]
     volume_floor: float = _SYNTH["volume_floor"]  # fraction of volume at 0% usage
     glide_ms: float = _SYNTH["glide_ms"]
@@ -407,12 +388,17 @@ class DroneSynth:
         phase_inc = 2.0 * math.pi * hz / self.sample_rate
         phase_steps = np.cumsum(phase_inc)
         phases = phase + phase_steps
-        t = (sample_index + np.arange(frames, dtype=np.float64)) / self.sample_rate
 
-        if track_id == "warm":
-            wave = _render_warm(phases, warm_phase + phase_steps * _DETUNE_RATIO)
+        if track_id == "hum":
+            wave = np.sin(phases)
+        elif track_id == "warm":
+            detuned = warm_phase + phase_steps * _DETUNE_RATIO
+            wave = 0.55 * np.sin(phases) + 0.45 * np.sin(detuned)
         else:
-            wave = _RENDERERS[track_id](phases, t)
+            wave = _render_additive(track_id, phases, hz, self.sample_rate / 2)
+            if track_id == "glass":
+                t = (sample_index + np.arange(frames)) / self.sample_rate
+                wave *= 1.0 + 0.08 * np.sin(2.0 * math.pi * _SHIMMER_HZ * t)
         # Gentle soft-clip so additive tracks stay tame.
         drone = np.tanh(wave * 1.2) * amp
         drum = drums.render(frames, usage)
