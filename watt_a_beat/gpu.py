@@ -263,6 +263,7 @@ class GPUSampler:
     backend: str = "auto"
     gpu: str | None = None
     _backend: GPUBackend = field(init=False)
+    _lifecycle: threading.Lock = field(default_factory=threading.Lock, init=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False)
     _usage: float = field(default=0.0, init=False)
     _error: str | None = field(default=None, init=False)
@@ -291,24 +292,35 @@ class GPUSampler:
             return self._error
 
     def start(self) -> None:
+        # A worker still being joined counts as running. Don't queue a restart.
         if self._thread is not None:
             return
-        # Surface backend errors before starting the worker.
-        usage = self._backend.sample(self.interval_ms, self.gpu)
-        with self._lock:
-            self._usage = usage
-            self._error = None
-        self._stop.clear()
-        self._thread = threading.Thread(
-            target=self._run, name="gpu-sampler", daemon=True
-        )
-        self._thread.start()
+        with self._lifecycle:
+            if self._thread is not None:
+                return
+            usage = self._backend.sample(self.interval_ms, self.gpu)
+            with self._lock:
+                self._usage = usage
+                self._error = None
+            self._stop.clear()
+            self._thread = threading.Thread(
+                target=self._run, name="gpu-sampler", daemon=True
+            )
+            try:
+                self._thread.start()
+            except BaseException:
+                self._stop_worker()
+                raise
 
     def stop(self) -> None:
+        with self._lifecycle:
+            self._stop_worker()
+
+    def _stop_worker(self) -> None:
         self._stop.set()
-        if self._thread is not None:
+        if self._thread is not None and self._thread.ident is not None:
             self._thread.join()
-            self._thread = None
+        self._thread = None
 
     def _run(self) -> None:
         interval_s = self.interval_ms / 1000.0
