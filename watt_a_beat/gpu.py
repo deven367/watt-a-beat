@@ -304,7 +304,7 @@ class GPUSampler:
                 self._error = None
             self._stop.clear()
             self._thread = threading.Thread(
-                target=self._run, name="gpu-sampler", daemon=True
+                target=self._run_if_current, name="gpu-sampler", daemon=True
             )
             try:
                 self._thread.start()
@@ -318,9 +318,14 @@ class GPUSampler:
 
     def _stop_worker(self) -> None:
         self._stop.set()
-        if self._thread is not None and self._thread.ident is not None:
+        if self._thread is not None and self._thread.is_alive():
             self._thread.join()
         self._thread = None
+
+    def _run_if_current(self) -> None:
+        # An interrupted Thread.start() can finish after a later restart.
+        if threading.current_thread() is self._thread:
+            self._run()
 
     def _run(self) -> None:
         interval_s = self.interval_ms / 1000.0

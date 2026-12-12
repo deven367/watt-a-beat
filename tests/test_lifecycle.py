@@ -42,7 +42,7 @@ def test_overlapping_startup(device: str, operation: str) -> None:
             entered.wait()
             second = pool.submit(compete)
             competing.wait()
-            assert not second.done()
+            assert owner._lifecycle.locked() and not second.done()
             resume.set()
             first.result(timeout=3)
             second.result(timeout=3)
@@ -66,6 +66,27 @@ def test_interrupt_before_worker_launch_exits_cleanly() -> None:
         patch.object(threading.Thread, "start", side_effect=KeyboardInterrupt),
     ):
         assert main(["--backend", "apple", "--track", "hum", "--no-drums"]) == 130
+
+
+def test_interrupted_worker_cannot_run_after_restart() -> None:
+    sampler = GPUSampler(backend="apple")
+    delayed = MagicMock(ident=123)
+    delayed.start.side_effect = KeyboardInterrupt
+    delayed.is_alive.return_value = False
+    with (
+        patch("watt_a_beat.gpu.sample_ioreg", return_value=25),
+        patch("watt_a_beat.gpu.threading.Thread", side_effect=[delayed, MagicMock()]) as thread,
+        patch.object(sampler, "_run") as run,
+    ):
+        with pytest.raises(KeyboardInterrupt):
+            sampler.start()
+        delayed.join.assert_not_called()
+        launch = thread.call_args.kwargs["target"]
+        sampler.start()
+        with patch("threading.current_thread", return_value=delayed):
+            launch()
+        run.assert_not_called()
+        sampler.stop()
 
 
 def test_stream_is_owned_at_startup_interrupt() -> None:
