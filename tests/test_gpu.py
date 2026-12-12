@@ -63,17 +63,29 @@ def test_sample_once_success() -> None:
     assert "-i" in cmd and "200" in cmd
 
 
-def test_sample_once_requires_root() -> None:
-    result = MagicMock(
-        returncode=1,
-        stdout="",
-        stderr="powermetrics must be invoked as the superuser\n",
-    )
+@pytest.mark.parametrize("message", [
+    "powermetrics must be invoked as the superuser\n",
+    "must run as root",
+    "Permission denied",
+    "Operation not permitted",
+])
+def test_sample_once_requires_root(message: str) -> None:
+    result = MagicMock(returncode=1, stdout="", stderr=message)
     with (
         patch("watt_a_beat.gpu.subprocess.run", return_value=result),
-        pytest.raises(GPUSampleError, match="requires root"),
+        pytest.raises(GPUSampleError, match="sudo uv run watt-a-beat --backend powermetrics"),
     ):
         sample_once()
+
+
+def test_sample_once_exit_one_preserves_diagnostics() -> None:
+    result = MagicMock(returncode=1, stdout="unknown sampler: gpu_power", stderr="invalid --root-path\n")
+    with (
+        patch("watt_a_beat.gpu.subprocess.run", return_value=result),
+        pytest.raises(GPUSampleError) as error,
+    ):
+        sample_once()
+    assert str(error.value) == "powermetrics failed (exit 1): unknown sampler: gpu_power invalid --root-path"
 
 
 def test_sample_once_missing_binary() -> None:

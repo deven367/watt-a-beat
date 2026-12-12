@@ -78,17 +78,17 @@ def sample_once(
     except subprocess.TimeoutExpired as exc:
         raise GPUSampleError("powermetrics timed out.") from exc
 
-    combined = (result.stdout or "") + (result.stderr or "")
+    combined = f"{result.stdout or ''}\n{result.stderr or ''}".strip()
     if result.returncode != 0:
-        lowered = combined.lower()
-        if "superuser" in lowered or "root" in lowered or result.returncode == 1:
+        if re.search(
+            r"\b(superuser|as root|requires? root|root privileges|permission denied|operation not permitted)\b",
+            combined, re.IGNORECASE,
+        ):
             raise GPUSampleError(
-                "powermetrics requires root. Re-run with sudo, e.g.\n"
-                "  sudo uv run watt-a-beat"
+                "powermetrics requires root. Run sudo uv run watt-a-beat --backend powermetrics"
             )
-        raise GPUSampleError(
-            f"powermetrics failed (exit {result.returncode}): {combined.strip()}"
-        )
+        detail = " ".join(combined.split()) or "no diagnostic output"
+        raise GPUSampleError(f"powermetrics failed (exit {result.returncode}): {detail}")
 
     return parse_powermetrics_output(combined)
 
