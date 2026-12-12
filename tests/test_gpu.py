@@ -73,7 +73,7 @@ def test_sample_once_requires_root(message: str) -> None:
     result = MagicMock(returncode=1, stdout="", stderr=message)
     with (
         patch("watt_a_beat.gpu.subprocess.run", return_value=result),
-        pytest.raises(GPUSampleError, match="sudo uv run watt-a-beat"),
+        pytest.raises(GPUSampleError, match="sudo uv run watt-a-beat --backend powermetrics"),
     ):
         sample_once()
 

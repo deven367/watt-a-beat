@@ -85,12 +85,10 @@ def sample_once(
             combined, re.IGNORECASE,
         ):
             raise GPUSampleError(
-                "powermetrics requires root. Re-run with sudo, e.g.\n"
-                "  sudo uv run watt-a-beat"
+                "powermetrics requires root. Run sudo uv run watt-a-beat --backend powermetrics"
             )
-        raise GPUSampleError(
-            f"powermetrics failed (exit {result.returncode}): {' '.join(combined.split())}"
-        )
+        detail = " ".join(combined.split()) or "no diagnostic output"
+        raise GPUSampleError(f"powermetrics failed (exit {result.returncode}): {detail}")
 
     return parse_powermetrics_output(combined)
 
