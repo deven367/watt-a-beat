@@ -238,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
             resolve_track(args.track)
         try:
             mapper = UsageMapper(root_midi=root_midi, octaves=args.octaves)
-        except (OverflowError, ValueError):
+        except OverflowError:
             raise ValueError("--octaves exceeds the supported frequency range") from None
         sampler = GPUSampler(
             interval_ms=args.interval, backend=args.backend, gpu=args.gpu

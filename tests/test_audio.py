@@ -11,7 +11,7 @@ import pytest
 from watt_a_beat.audio import (
     DroneSynth,
     UsageMapper,
-    _RENDERERS,
+    _render_additive,
     build_scale_freqs,
     midi_to_hz,
     midi_to_name,
@@ -62,15 +62,36 @@ def test_usage_mapper_clamps() -> None:
     assert mapper.target_hz(200) == mapper.target_hz(100)
 
 
-@pytest.mark.parametrize("track_id", sorted(_RENDERERS))
+def test_scale_reserves_room_for_warm_detune() -> None:
+    # A4 is below 441 Hz, but its detuned partner is above it.
+    with pytest.raises(ValueError, match="frequency range"):
+        build_scale_freqs(sample_rate=882)
+    assert build_scale_freqs(sample_rate=884)[-1] == 440
+
+
+@pytest.mark.parametrize("track_id", ["hum", "warm", "buzz", "pulse", "glass"])
 def test_renderers_finite(track_id: str) -> None:
-    phases = np.linspace(0, 4 * np.pi, 256)
-    t = np.linspace(0, 0.01, 256)
-    wave = _RENDERERS[track_id](
-        phases, phases * 1.004 if track_id == "warm" else t
-    )
-    assert wave.shape == phases.shape
-    assert np.isfinite(wave).all()
+    synth = DroneSynth(track=track_id, drums=False)
+    out = np.empty((256, 1), dtype=np.float32)
+    synth._callback(out, len(out), None, None)
+    assert np.isfinite(out).all()
+    assert out.any()
+
+
+@pytest.mark.parametrize(("track", "gains"), [
+    ("buzz", np.array([1, 1 / 2, 1 / 3]) * 2 / np.pi),
+    ("pulse", np.array([1, 0, 1 / 3]) * 4 * 0.55 / np.pi),
+    ("glass", [0.7, 0, 0.22]),
+])
+def test_additive_partials_cut_off_during_glide(track, gains) -> None:
+    hz = np.array([6000, 7350, 12000])
+    phases = np.array([0.3, 0.5, 0.7])
+    # Three, two, then one harmonic below Nyquist. Equality is excluded.
+    expected = [
+        sum(gains[n - 1] * np.sin(n * phase) for n in range(1, count + 1))
+        for phase, count in zip(phases, [3, 2, 1])
+    ]
+    np.testing.assert_allclose(_render_additive(track, phases, hz, 22050), expected)
 
 
 def test_drone_synth_track_and_drums_flags() -> None:
